@@ -167,3 +167,22 @@ export async function compareSchemes(
   const body = await res.json();
   return body.schemes;
 }
+export async function getSchemeFull(schemeId: string, language: ApiLanguage = 'en'): Promise<SchemeDetail> {
+  const res = await apiFetch(`${API_BASE_URL}/schemes/${encodeURIComponent(schemeId)}/full?lang=${language}`);
+  return res.json();
+}
+
+export type UnderstandResult = {
+  intent: 'search' | 'needs_details';
+  message: string | null;
+  chips: { key: string; value: string }[];
+};
+
+export async function understandQuery(query: string, language: ApiLanguage = 'en'): Promise<UnderstandResult> {
+  const res = await apiFetch(`${API_BASE_URL}/schemes/understand`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ query, language }),
+  });
+  return res.json();
+}

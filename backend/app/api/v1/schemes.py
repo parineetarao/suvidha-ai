@@ -272,7 +272,7 @@ def smart_search_schemes(body: SchemeSearchIn, db: Session = Depends(get_db)):
     import re
 
     from app.services.candidate_filter import scheme_state_scope
-    from app.services.event_gate import blocked_enrolment, blocked_event
+    from app.services.event_gate import blocked_enrolment, blocked_event    
     from app.services.lazy_translate import ensure_translated, translate_texts
     from app.services.match_spec import (confidence, evaluate, explain_en, has_basis, has_facts,
                                          normalize_profile, status_of)

@@ -30,7 +30,8 @@ import {
 } from "@/lib/applications"
 import {
   searchSchemes as apiSearchSchemes,
-  getScheme as apiGetScheme,
+  getSchemeFull as apiGetScheme,
+  understandQuery,
   compareSchemes as apiCompareSchemes,
   listSchemes as apiListSchemes,
   ApiError,
@@ -116,6 +117,9 @@ function getSchemeName(scheme: SchemeItem, lang: Lang): string {
   if (lang === 'en-IN') return scheme.nameEnglish
   if (lang === 'mr-IN') return scheme.nameMr
   return scheme.nameHindi
+}
+function withName(item: SchemeItem, name: string): SchemeItem {
+  return { ...item, nameEnglish: name, nameHindi: name, nameMr: name }
 }
 function getSchemeUnit(scheme: SchemeItem, lang: Lang): string {
   if (lang === 'mr-IN') return scheme.unitMr
@@ -675,7 +679,7 @@ function FullModePageContent() {
     setDetailError(null)
     try {
       const detail = await apiGetScheme(schemeId, toApiLanguage(lang))
-      setSelectedScheme(detailToSchemeItem(detail, index, matchScore, reasons, warnings))
+      setSelectedScheme(withName(detailToSchemeItem(detail, index, matchScore, reasons, warnings), detail.name))
       // Switching schemes — re-resolve the application context for THIS
       // scheme rather than carrying over whatever the previously selected
       // scheme left behind in currentApplicationId/applicationStatus.
@@ -690,18 +694,26 @@ function FullModePageContent() {
     }
   }, [lang])
 
+  const lastQueryRef = useRef('')
+
   const runSearch = useCallback(async (query: string) => {
     const trimmed = query.trim()
     if (!trimmed) return
+    lastQueryRef.current = trimmed
     setSearchLoading(true)
     setSearchError(null)
     try {
       const matches = await apiSearchSchemes(trimmed, toApiLanguage(lang), 20)
-      const items = matches.map((m, i) => matchToSchemeItem(m, i))
+      const items = matches.map((m, i) => withName(matchToSchemeItem(m, i), m.name))
       setResults(items)
       setHasSearched(true)
       if (items.length > 0) {
         selectScheme(items[0].schemeId, items[0].matchScore, items[0].reasons, matches[0].warnings, 0)
+      } else {
+        try {
+          const u = await understandQuery(trimmed, toApiLanguage(lang))
+          if (u.intent === 'needs_details' && u.message) setSearchError(u.message)
+        } catch { /* the plain "0 schemes" state is fine */ }
       }
     } catch (err) {
       setSearchError(err instanceof ApiError ? err.message : 'Search failed.')
@@ -710,6 +722,10 @@ function FullModePageContent() {
       setSearchLoading(false)
     }
   }, [lang, selectScheme])
+
+  useEffect(() => {
+    if (lastQueryRef.current) runSearch(lastQueryRef.current)
+  }, [runSearch])
 
   // URL params on mount — homepage deep-links in via ?q=, ?panel=, ?lang=
   useEffect(() => {
@@ -765,7 +781,7 @@ function FullModePageContent() {
         if (cancelled) return
         setCompareList(details.map((d, i) => {
           const hit = results.find(r => r.schemeId === d.scheme_code)
-          return detailToSchemeItem(d, i, hit?.matchScore ?? 0, hit?.reasons ?? [], hit?.warning ? [hit.warning] : [])
+          return withName(detailToSchemeItem(d, i, hit?.matchScore ?? 0, hit?.reasons ?? [], hit?.warning ? [hit.warning] : []), d.name)
         }))
       })
       .catch(err => {
