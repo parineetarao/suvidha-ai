@@ -1,7 +1,8 @@
 """
-Deterministic eligibility matching. Each scheme has a structured match_spec (extracted once by
-scripts/extract_match_specs.py, stored in eligibility_rules["match_spec"]). At search time a
-profile is compared against it in plain code, so results are consistent and language-independent.
+Deterministic eligibility matching. Each scheme has a structured match_spec (extracted by
+scripts/extract_match_specs.py and scripts/tag_schemes.py, stored in eligibility_rules["match_spec"]).
+At search time a profile is compared against it in plain code, so results are consistent and
+language-independent.
 """
 import re
 
@@ -13,7 +14,6 @@ OCCUPATION_GROUPS = [
     "fisherman", "ex_serviceman", "government_employee", "entrepreneur", "self_employed",
     "unemployed", "homemaker", "artist_performer", "other",
 ]
-# A mismatch on these excludes a scheme. The rest can overlap with another job.
 STRICT_GROUPS = {
     "farmer", "agricultural_laborer", "student", "teacher_faculty", "engineer_scientist",
     "health_worker", "construction_worker", "artisan_craftsperson", "fisherman",
@@ -25,8 +25,20 @@ FLAG_LABELS = {
     "widow": "widow status", "disabled": "disability", "bpl": "BPL status",
     "senior_citizen": "senior citizen status (age 60+)", "transgender": "gender identity",
 }
+TOPICS = ["scholarship", "internship", "employment", "skill_training", "loan", "pension", "housing",
+          "health", "insurance", "education", "marriage", "maternity", "agriculture", "cash_assistance"]
+LEVELS = ["primary", "secondary", "higher_secondary", "diploma_iti", "undergraduate", "postgraduate", "doctoral"]
+FIELDS = ["engineering", "medical", "law", "management", "agriculture", "science", "arts", "teaching",
+          "sports", "vocational"]
+# What a query topic also covers
+TOPIC_EXPANSION = {
+    "education": {"education", "scholarship"},
+    "employment": {"employment", "skill_training", "internship"},
+    "skill_training": {"skill_training", "internship"},
+}
+DEGREE_FIELDS = {"engineering", "medical", "law", "management", "science", "arts", "teaching", "agriculture"}
 # Rough age windows for a coarse life stage implied by the user's own words (used only when no age is given).
-LIFE_STAGES = {"child": (0, 17), "adult": (18, 64), "senior": (60, 120)}
+LIFE_STAGES = {"child": (0, 17), "young": (0, 25), "adult": (18, 64), "senior": (60, 120)}
 _OCC_KEYWORDS = [
     ("teacher_faculty", r"professor|lecturer|teacher|faculty|academic"),
     ("farmer", r"farm|kisan|agricultur|cultivat"),
@@ -61,7 +73,7 @@ def _int(v, lo=0, hi=10**9):
 
 
 def normalize_profile(p):
-    """Turns the LLM-extracted profile into facts the matcher can compare. None = unknown."""
+    """Turns the LLM-extracted profile into facts the matcher can compare. None/empty = unknown."""
     p = p or {}
     cats_raw = [c for c in (p.get("categories") or []) if isinstance(c, str)]
     age = _num(p.get("age"))
@@ -92,6 +104,23 @@ def normalize_profile(p):
     stage = p.get("life_stage") if p.get("life_stage") in LIFE_STAGES else None
     if age is not None:
         stage = "child" if age < 18 else ("senior" if age >= 60 else "adult")
+
+    field = p.get("field_of_study") if p.get("field_of_study") in FIELDS else None
+    level = p.get("education_level") if p.get("education_level") in LEVELS else None
+    levels = set()
+    if level:
+        levels = {level}
+    elif field in DEGREE_FIELDS:
+        levels = {"diploma_iti", "undergraduate", "postgraduate", "doctoral"}
+        if age is not None:
+            if age < 21:
+                levels.discard("postgraduate")
+            if age < 24:
+                levels.discard("doctoral")
+    elif field == "vocational":
+        levels = {"diploma_iti"}
+    topics = {t for t in (p.get("topics") or []) if t in TOPICS}
+
     return {
         "age": age,
         "stage": stage,
@@ -108,6 +137,9 @@ def normalize_profile(p):
         },
         "groups": groups,
         "not_groups": not_groups,
+        "field": field,
+        "levels": levels,
+        "topics": topics,
     }
 
 
@@ -115,7 +147,7 @@ def has_facts(prof):
     """True if the user gave at least one personal fact (negations like 'not a farmer' don't count)."""
     return bool(
         prof["age"] is not None or prof["state"] or prof["gender"] or prof["income"] is not None
-        or prof["categories"] or prof["groups"] or prof["stage"]
+        or prof["categories"] or prof["groups"] or prof["stage"] or prof["field"] or prof["levels"]
         or any(v is not None for v in prof["flags"].values())
     )
 
@@ -149,6 +181,23 @@ def normalize_spec(raw):
         "occupations_any": [o for o in lst("occupations_any", OCCUPATION_GROUPS) if o != "other"],
         "other_conditions": [o[:140] for o in lst("other_conditions")][:4],
     }
+
+
+def clean_tags(raw):
+    """Validates the topic / level / field tags produced by scripts/tag_schemes.py."""
+    raw = raw if isinstance(raw, dict) else {}
+
+    def pick(key, allowed, cap):
+        vals = raw.get(key) or []
+        if isinstance(vals, str):
+            vals = [vals]
+        out = []
+        for v in vals if isinstance(vals, list) else []:
+            if isinstance(v, str) and v.strip() in allowed and v.strip() not in out:
+                out.append(v.strip())
+        return out[:cap]
+
+    return {"topics": pick("topics", TOPICS, 4), "levels": pick("levels", LEVELS, 7), "fields": pick("fields", FIELDS, 4)}
 
 
 def has_basis(spec):
@@ -212,7 +261,6 @@ def evaluate(spec, prof, scope=frozenset()):
             ev["core_sat"] += 1
             ev["matched"].append(FLAG_LABELS[flag])
         elif val is False:
-            # a stated negative ("I am not a widow") excludes; reaching here means the extractor reported it
             violate(f"requires {FLAG_LABELS[flag]}")
         else:
             ev["core_unknown"].append(FLAG_LABELS[flag])
@@ -233,6 +281,29 @@ def evaluate(spec, prof, scope=frozenset()):
             violate(f"for {label} only")
         else:
             ev["core_unknown"].append("occupation")
+
+    # ---- study field and education level: a strong match when they fit, a hard no when they conflict ----
+    sfields = spec.get("fields") or []
+    if sfields:
+        if prof.get("field"):
+            if prof["field"] in sfields:
+                ev["core_sat"] += 1
+                ev["matched"].append(f"field of study ({prof['field']})")
+            else:
+                violate("only for " + "/".join(sfields) + " courses")
+        else:
+            ev["sec_unknown"].append("field of study")
+
+    slevels = spec.get("levels") or []
+    if slevels:
+        if prof.get("levels"):
+            if prof["levels"] & set(slevels):
+                ev["core_sat"] += 1
+                ev["matched"].append("education level")
+            else:
+                violate("only for " + "/".join(slevels).replace("_", " ") + " students")
+        else:
+            ev["sec_unknown"].append("education level")
 
     # ---- age: a life-stage bound (children / seniors) defines the audience, so it counts as core ----
     lo, hi = spec.get("age_min"), spec.get("age_max")
@@ -283,6 +354,19 @@ def evaluate(spec, prof, scope=frozenset()):
     return ev
 
 
+def stage_plausible(spec, prof):
+    """True when the scheme targets an audience the user's life stage makes likely, even if they
+    did not say so (a 'girl' is plausibly a student; a 'senior' plausibly wants a pension)."""
+    stage = prof.get("stage")
+    if stage in ("young", "child"):
+        hi = spec.get("age_max")
+        return "student" in (spec.get("occupations_any") or []) or (hi is not None and hi <= 25)
+    if stage == "senior":
+        lo = spec.get("age_min")
+        return "senior_citizen" in (spec.get("flags_all") or []) or (lo is not None and lo >= 55)
+    return False
+
+
 def confidence(ev, rel):
     """0-100. Verified facts dominate; query relevance (rel 0-1) only breaks ties."""
     s = 35 + 10 * max(0.0, min(1.0, rel))
@@ -300,11 +384,18 @@ def status_of(ev):
     return "likely_match" if (ev["core_sat"] + ev["sec_sat"]) > 0 else "check_eligibility"
 
 
+def explain_parts(ev):
+    """(what matched, what is still needed) as short phrases, so each can be translated separately."""
+    matched = list(dict.fromkeys(ev["matched"]))
+    unknown = list(dict.fromkeys(ev["core_unknown"] + ev["sec_unknown"]))
+    return matched, unknown
+
+
 def explain_en(ev):
     parts = []
-    if ev["matched"]:
-        parts.append("Matches your details: " + ", ".join(ev["matched"]) + ".")
-    unknown = list(dict.fromkeys(ev["core_unknown"] + ev["sec_unknown"]))
+    matched, unknown = explain_parts(ev)
+    if matched:
+        parts.append("Matches your details: " + ", ".join(matched) + ".")
     if unknown:
         parts.append("To confirm eligibility we need: " + ", ".join(unknown) + ".")
     if ev["other"]:

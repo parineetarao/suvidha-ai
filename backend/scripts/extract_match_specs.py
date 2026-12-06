@@ -113,7 +113,12 @@ def run(limit, batch, sleep, redo, redo_weak):
                     failed += 1
                     continue
                 rules = dict(s.eligibility_rules or {})
-                rules["match_spec"] = normalize_spec(raw)
+                old = rules.get("match_spec") or {}
+                new = normalize_spec(raw)
+                for k in ("topics", "levels", "fields", "tags_v"):
+                    if k in old:
+                        new[k] = old[k]
+                rules["match_spec"] = new
                 s.eligibility_rules = rules
                 done += 1
             db.commit()

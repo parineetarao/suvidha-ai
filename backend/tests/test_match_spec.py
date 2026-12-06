@@ -150,3 +150,47 @@ def test_senior_life_stage_satisfies_senior_citizen_flag():
 def test_senior_stage_fits_pension_age_65_with_a_note():
     ev = evaluate(spec(age_min=65), normalize_profile({"life_stage": "senior"}))
     assert ev["core_sat"] == 1 and not ev["core_unknown"] and "minimum age 65" in ev["other"]
+
+from app.services.match_spec import explain_parts, has_facts, stage_plausible
+
+
+def test_girl_is_not_excluded_from_child_scheme_but_age_is_asked():
+    p = normalize_profile({"gender": "female", "life_stage": "young"})
+    ev = evaluate(spec(gender="female", age_max=10), p)
+    assert not ev["excluded"] and ev["core_sat"] == 1 and ev["core_unknown"] == ["age"]
+
+
+def test_girl_is_excluded_from_pension_age():
+    p = normalize_profile({"gender": "female", "life_stage": "young"})
+    assert evaluate(spec(age_min=60), p)["excluded"]
+
+
+def test_young_stage_makes_student_schemes_plausible():
+    p = normalize_profile({"gender": "female", "life_stage": "young"})
+    assert stage_plausible(spec(occupations_any=["student"]), p)
+    assert not stage_plausible(spec(age_max=40), p)
+    assert not stage_plausible(spec(occupations_any=["student"]), normalize_profile({"life_stage": "adult"}))
+
+
+def test_specific_student_profile_filters_by_level_and_field():
+    p = normalize_profile({"age": 20, "gender": "female", "occupation_group": "student", "field_of_study": "engineering"})
+    assert evaluate(spec(levels=["secondary"]), p)["excluded"]
+    assert evaluate(spec(levels=["postgraduate", "doctoral"]), p)["excluded"]
+    assert evaluate(spec(fields=["agriculture"]), p)["excluded"]
+    ev = evaluate(spec(levels=["undergraduate", "postgraduate"], fields=["engineering", "science"]), p)
+    assert not ev["excluded"] and ev["core_sat"] == 2
+
+
+def test_unknown_field_is_a_small_unknown_not_a_core_one():
+    ev = evaluate(spec(fields=["engineering"]), normalize_profile({"gender": "female"}))
+    assert not ev["excluded"] and ev["sec_unknown"] == ["field of study"] and not ev["core_unknown"]
+
+
+def test_field_alone_counts_as_a_fact():
+    assert has_facts(normalize_profile({"field_of_study": "law"}))
+
+
+def test_explain_parts_lists_matched_and_missing():
+    ev = evaluate(spec(gender="female", age_max=10), normalize_profile({"gender": "female", "life_stage": "young"}))
+    m, u = explain_parts(ev)
+    assert m == ["gender (female)"] and u == ["age"]

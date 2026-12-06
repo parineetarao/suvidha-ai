@@ -46,3 +46,9 @@ tsconfig.tsbuildinfo
 
 *.backup
 famous_slugs_resolved.txt
+
+profile_cache.json
+*.backup
+famous_slugs_resolved.txt
+*.dump
+schemes_dump.sql
