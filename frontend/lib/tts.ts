@@ -9,22 +9,16 @@
  * audio regardless of what's installed on their machine.
  */
 
+import { apiFetch } from "@/lib/api-client"
 import type { VoiceLanguage } from "@/lib/voice"
 
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8010/api/v1"
-const TEMP_JWT = process.env.NEXT_PUBLIC_TEMP_JWT ?? ""
-
+// /voice/speak requires a logged-in user; apiFetch attaches the session
+// token (refreshing it if needed) and throws ApiError on failure.
 export async function synthesizeSpeech(text: string, lang: VoiceLanguage): Promise<Blob> {
-  const res = await fetch(`${API_BASE_URL}/voice/speak`, {
+  const res = await apiFetch("/voice/speak", {
     method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      ...(TEMP_JWT ? { Authorization: `Bearer ${TEMP_JWT}` } : {}),
-    },
+    headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ text, lang }),
   })
-  if (!res.ok) {
-    throw new Error(`TTS request failed with status ${res.status}`)
-  }
   return res.blob()
 }
