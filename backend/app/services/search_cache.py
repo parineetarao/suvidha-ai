@@ -15,6 +15,7 @@ from pathlib import Path
 from dotenv import load_dotenv
 
 from app.core import cache
+from app.services.match_spec import TAGS_VERSION
 
 load_dotenv()     # never overrides variables that are already set
 
@@ -39,10 +40,14 @@ def source_stamp(files):
 CODE_STAMP = source_stamp(search_source_files())
 
 
+def version_stamp():
+    return f"{CODE_STAMP}:t{TAGS_VERSION}"
+
+
 def enabled():
     return os.environ.get(SWITCH, "1").strip().lower() not in ("0", "false", "no", "off")
 
 
 def result_key(payload):
     tuning = {k: v for k, v in os.environ.items() if k.startswith("SMART_SEARCH_") and k != SWITCH}
-    return cache.make_key(f"smart_search:{CODE_STAMP}", {"body": payload, "tuning": tuning})
+    return cache.make_key(f"smart_search:{version_stamp()}", {"body": payload, "tuning": tuning})

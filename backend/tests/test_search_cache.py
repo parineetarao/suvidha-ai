@@ -53,6 +53,20 @@ def test_code_change_misses_old_results(calls, monkeypatch):
     assert len(calls[0]) == 2
 
 
+def test_version_stamp_changes_the_key(monkeypatch):
+    keys = {search_cache.result_key(BODY.model_dump())}
+    monkeypatch.setattr(search_cache, "TAGS_VERSION", 999)
+    keys.add(search_cache.result_key(BODY.model_dump()))
+    monkeypatch.setattr(search_cache, "CODE_STAMP", "changed")
+    keys.add(search_cache.result_key(BODY.model_dump()))
+    assert len(keys) == 3
+
+
+def test_key_depends_on_query_and_language():
+    bodies = [BODY, SchemeSearchIn(query="I am a widow"), SchemeSearchIn(query=BODY.query, language="hi")]
+    assert len({search_cache.result_key(b.model_dump()) for b in bodies}) == 3
+
+
 def test_tuning_change_misses_old_results(monkeypatch):
     old = search_cache.result_key(BODY.model_dump())
     monkeypatch.setenv("SMART_SEARCH_FEATURED_BONUS", "77")

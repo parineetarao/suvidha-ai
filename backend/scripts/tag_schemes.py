@@ -17,7 +17,7 @@ import app.db.base  # noqa: F401,E402
 from app.db.session import SessionLocal  # noqa: E402
 from app.models.scheme import Scheme  # noqa: E402
 from app.services.llm_client import LLMError, chat_json, parse_json  # noqa: E402
-from app.services.match_spec import FIELDS, LEVELS, TOPICS, clean_tags  # noqa: E402
+from app.services.match_spec import FIELDS, LEVELS, TAGS_VERSION, TOPICS, clean_tags  # noqa: E402
 
 logger = logging.getLogger(__name__)
 
@@ -72,7 +72,7 @@ def run(limit, batch, sleep, redo):
                 rules = dict(s.eligibility_rules or {})
                 spec = dict(rules["match_spec"])
                 spec.update(clean_tags(raw))
-                spec["tags_v"] = 1
+                spec["tags_v"] = TAGS_VERSION
                 rules["match_spec"] = spec
                 s.eligibility_rules = rules
                 done += 1

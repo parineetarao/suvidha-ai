@@ -30,6 +30,8 @@ TOPICS = ["scholarship", "internship", "employment", "skill_training", "loan", "
 LEVELS = ["primary", "secondary", "higher_secondary", "diploma_iti", "undergraduate", "postgraduate", "doctoral"]
 FIELDS = ["engineering", "medical", "law", "management", "agriculture", "science", "arts", "teaching",
           "sports", "vocational"]
+# Stored as match_spec["tags_v"] by scripts/tag_schemes.py; raise it when the tag vocabulary changes.
+TAGS_VERSION = 1
 # What a query topic also covers
 TOPIC_EXPANSION = {
     "education": {"education", "scholarship"},
