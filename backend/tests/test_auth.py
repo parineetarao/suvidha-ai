@@ -82,7 +82,7 @@ async def test_verify_otp_correct_code_creates_user_and_tokens(db_session, captu
     await auth_service.request_otp(db_session, MOBILE)
 
     user, access_token, raw_refresh_token = auth_service.verify_otp(
-        db_session, MOBILE, captured_otp["code"]
+        db_session, captured_otp["code"], MOBILE
     )
 
     assert user.mobile_number == MOBILE
@@ -107,7 +107,7 @@ async def test_verify_otp_wrong_code_increments_attempts(db_session, captured_ot
     request_id, _ = await auth_service.request_otp(db_session, MOBILE)
 
     with pytest.raises(InvalidCredentials):
-        auth_service.verify_otp(db_session, MOBILE, "000000")
+        auth_service.verify_otp(db_session, "000000", MOBILE)
 
     otp_request = db_session.get(OTPRequest, request_id)
     assert otp_request.attempts == 1
@@ -122,14 +122,14 @@ async def test_verify_otp_too_many_wrong_attempts_locks_out(db_session, captured
 
     for _ in range(5):
         with pytest.raises(InvalidCredentials):
-            auth_service.verify_otp(db_session, MOBILE, "000000")
+            auth_service.verify_otp(db_session, "000000", MOBILE)
 
     # The 6th attempt should be rejected as TooManyAttempts, not
     # InvalidCredentials — even if, hypothetically, the correct code were
     # somehow guessed on this attempt, it must still be refused, because
     # the limit has already been reached.
     with pytest.raises(TooManyAttempts):
-        auth_service.verify_otp(db_session, MOBILE, captured_otp["code"])
+        auth_service.verify_otp(db_session, captured_otp["code"], MOBILE)
 
 
 def test_verify_otp_expired_is_rejected(db_session):
@@ -148,13 +148,13 @@ def test_verify_otp_expired_is_rejected(db_session):
     db_session.commit()
 
     with pytest.raises(OTPExpired):
-        auth_service.verify_otp(db_session, MOBILE, code)
+        auth_service.verify_otp(db_session, code, MOBILE)
 
 
 @pytest.mark.asyncio
 async def test_refresh_rotates_token_and_invalidates_old_one(db_session, captured_otp):
     await auth_service.request_otp(db_session, MOBILE)
-    _, _, old_raw_refresh_token = auth_service.verify_otp(db_session, MOBILE, captured_otp["code"])
+    _, _, old_raw_refresh_token = auth_service.verify_otp(db_session, captured_otp["code"], MOBILE)
 
     new_access_token, new_raw_refresh_token = auth_service.refresh_access_token(
         db_session, old_raw_refresh_token
@@ -174,7 +174,7 @@ async def test_refresh_rotates_token_and_invalidates_old_one(db_session, capture
 @pytest.mark.asyncio
 async def test_logout_revokes_refresh_token(db_session, captured_otp):
     await auth_service.request_otp(db_session, MOBILE)
-    _, _, raw_refresh_token = auth_service.verify_otp(db_session, MOBILE, captured_otp["code"])
+    _, _, raw_refresh_token = auth_service.verify_otp(db_session, captured_otp["code"], MOBILE)
 
     auth_service.logout(db_session, raw_refresh_token)
 
