@@ -7,19 +7,18 @@ Endpoints behind Full Mode's detail panel and the application-preparation flow.
 """
 import logging
 import re
-import uuid as uuidlib
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
-from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 import app.db.base  # noqa: F401  (import before the model; avoids the circular import)
 from app.db.session import get_db
-from app.models.scheme import SUPPORTED_LANGUAGES, Scheme
 from app.services.candidate_filter import scheme_state_scope
 from app.services.lazy_translate import ensure_translated, translate_texts
 from app.services.match_spec import CATEGORIES, evaluate, normalize_profile
+from app.services.scheme_lookup import base_language as _lang
+from app.services.scheme_lookup import find_published_scheme
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/schemes", tags=["scheme-kit"])
@@ -70,21 +69,8 @@ def split_steps(text):
     return parts[:12]
 
 
-def _lang(v):
-    v = (v or "en").split("-")[0].split("_")[0].lower()
-    return v if v in SUPPORTED_LANGUAGES else "en"
-
-
 def _get_scheme(db, code):
-    base = db.query(Scheme).filter(Scheme.is_published.is_(True))
-    s = base.filter(Scheme.scheme_code == code).first()
-    if s is None:
-        s = base.filter(func.lower(Scheme.scheme_code) == code.lower()).first()
-    if s is None:
-        try:
-            s = base.filter(Scheme.id == uuidlib.UUID(code)).first()
-        except ValueError:
-            s = None
+    s = find_published_scheme(db, code)
     if s is None:
         raise HTTPException(status_code=404, detail="Scheme not found")
     return s

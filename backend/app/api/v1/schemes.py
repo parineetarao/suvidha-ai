@@ -46,6 +46,7 @@ from app.services.matching_service import (
     get_matches,
     match_schemes as strict_match,
 )
+from app.services.scheme_lookup import base_language, find_published_scheme
 from app.services.search_service import hybrid_search
 from app.services.voice_profile_service import parse_profile
 
@@ -174,10 +175,11 @@ def list_schemes(
 # scheme_code, not the UUID.
 @router.get("/{scheme_id}", response_model=SchemeDetail)
 def get_scheme(scheme_id: str, lang: str = "en", db: Session = Depends(get_db)):
-    scheme = db.scalar(select(Scheme).where(Scheme.scheme_code == scheme_id))
+    """scheme_id: a scheme_code or a UUID. lang: "hi" or a locale such as "hi-IN"."""
+    scheme = find_published_scheme(db, scheme_id)
     if scheme is None:
         raise HTTPException(status_code=404, detail=f"Scheme '{scheme_id}' not found")
-    return _to_scheme_detail(scheme, lang)
+    return _to_scheme_detail(scheme, base_language(lang))
 
 
 @router.post("/search", response_model=list[SchemeMatch])
