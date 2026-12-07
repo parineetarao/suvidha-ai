@@ -18,9 +18,11 @@ import logging
 
 import numpy as np
 from fastapi import APIRouter, Depends, HTTPException, Query
+from pydantic import TypeAdapter
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.core import cache
 from app.db.session import get_db
 from app.models.scheme import Scheme
 from app.schemas.scheme import (
@@ -166,6 +168,17 @@ def list_schemes(
     )
 
 
+# Restored (removed in 2b600c6): frontend/lib/api.ts getScheme() calls this
+# from both Full mode (scheme detail panel) and Simple mode. Looks up by
+# scheme_code, not the UUID.
+@router.get("/{scheme_id}", response_model=SchemeDetail)
+def get_scheme(scheme_id: str, lang: str = "en", db: Session = Depends(get_db)):
+    scheme = db.scalar(select(Scheme).where(Scheme.scheme_code == scheme_id))
+    if scheme is None:
+        raise HTTPException(status_code=404, detail=f"Scheme '{scheme_id}' not found")
+    return _to_scheme_detail(scheme, lang)
+
+
 @router.post("/search", response_model=list[SchemeMatch])
 def search_schemes(body: SchemeSearchIn, db: Session = Depends(get_db)):
     """Public search without personalized eligibility filtering."""
@@ -265,8 +278,28 @@ def compare_schemes(
         ]
     )
 
+SMART_SEARCH_CACHE_TTL = 600  # seconds
+_smart_search_results = TypeAdapter(list[SchemeMatch])
+
+
 @router.post("/smart-search", response_model=list[SchemeMatch])
 def smart_search_schemes(body: SchemeSearchIn, db: Session = Depends(get_db)):
+    """Redis-cached wrapper. The home page alone fires 6 fixed searches per
+    visit, and each uncached search holds a DB connection for seconds (LLM +
+    translation), which exhausted the connection pool. A cache hit returns
+    before the session touches the DB, so it uses no connection. Results
+    depend only on the request body, never on the user."""
+    key = cache.make_key("smart_search:v1", body.model_dump())
+    hit = cache.get_bytes(key)
+    if hit is not None:
+        return _smart_search_results.validate_json(hit)
+    results = _smart_search_uncached(body, db)
+    if results:  # don't pin an empty answer that may come from a transient LLM failure
+        cache.set_bytes(key, _smart_search_results.dump_json(results), SMART_SEARCH_CACHE_TTL)
+    return results
+
+
+def _smart_search_uncached(body: SchemeSearchIn, db: Session) -> list[SchemeMatch]:
     import logging
     import os
     import re

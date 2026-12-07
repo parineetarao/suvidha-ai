@@ -1,16 +1,20 @@
 """
 app/api/v1/voice.py
 
-POST /api/v1/voice/transcribe — multipart audio upload -> transcription.
+POST /api/v1/voice/transcribe — multipart audio upload -> transcription (auth).
+POST /api/v1/voice/speak — text -> MP3 via gTTS (public, rate-limited).
 Owned by: Member 3 — Application lifecycle & Voice.
 """
 
 import logging
 import time
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Response, UploadFile, status
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, Response, UploadFile, status
+from fastapi.concurrency import run_in_threadpool
+from redis.exceptions import RedisError
 
 from app.api.deps import get_current_user
+from app.core import rate_limit
 from app.models.user import User
 from app.schemas.voice import SUPPORTED_LANGUAGES, SpeakIn, TranscribeOut
 from app.services import tts_service
@@ -67,19 +71,34 @@ async def transcribe_audio(
     return TranscribeOut(**result)
 
 
+# Public on purpose: Simple mode is advertised as "no login needed", and
+# without this the browser fallback is silent for 7 of the 10 languages.
+# Abuse guard instead of auth: per-IP rate limit + SpeakIn's 2000-char cap.
+# NOTE: behind a reverse proxy request.client.host is the proxy's IP — set
+# uvicorn --proxy-headers / forwarded-allow-ips when deploying.
+SPEAK_LIMIT_PER_IP = 120
+SPEAK_WINDOW_SECONDS = 10 * 60
+
+
 @router.post("/speak")
-def speak(
-    body: SpeakIn,
-    current_user: User = Depends(get_current_user),
-) -> Response:
+async def speak(body: SpeakIn, request: Request) -> Response:
     """Server-side TTS (gTTS), added because the browser's own
     speechSynthesis only speaks languages that have a voice installed on the
     listener's OS — Tamil/Telugu/Kannada/Malayalam/Bengali/Gujarati/Punjabi
     go silently unspoken on a typical Windows Chrome install. This makes
     audio playback work the same for every listener regardless of what's
     installed on their machine."""
+    client_ip = request.client.host if request.client else "unknown"
     try:
-        audio_bytes = tts_service.synthesize(body.text, body.lang)
+        await rate_limit.enforce_limit(
+            f"voice_speak:{client_ip}", SPEAK_LIMIT_PER_IP, SPEAK_WINDOW_SECONDS,
+            "Too many speech requests. Please wait a few minutes.",
+        )
+    except RedisError:
+        logger.warning("Rate limiter unavailable; allowing /voice/speak", exc_info=True)
+
+    try:
+        audio_bytes = await run_in_threadpool(tts_service.synthesize, body.text, body.lang)
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc)) from exc
     except Exception as exc:  # gTTS network/HTTP failures — not this server's fault

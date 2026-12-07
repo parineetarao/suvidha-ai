@@ -11,11 +11,9 @@
  * logged-in user with a saved profile and is still unverified end-to-end.
  */
 
-// Was hardcoded to a stale port (8001) independent of every other API
-// client in the app — reuse the same NEXT_PUBLIC_API_URL env var that
-// api-client.ts and tts.ts already read, so there's one source of truth
-// for the backend URL instead of two that can drift out of sync.
-export const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:8010/api/v1';
+// One source of truth for the backend URL — defined in api-client.ts.
+import { API_BASE_URL } from './api-client';
+export { API_BASE_URL };
 
 export type ApiLanguage = 'en' | 'hi' | 'mr' | 'ta' | 'te' | 'kn' | 'ml' | 'bn' | 'gu' | 'pa';
 

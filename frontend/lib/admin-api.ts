@@ -9,9 +9,8 @@
  * JWT_ACCESS_TTL_MIN (15 min by default) regardless.
  */
 
-import { ApiError } from "./api-client"
+import { API_BASE_URL, ApiError } from "./api-client"
 
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8010/api/v1"
 const TOKEN_KEY = "suvidha_admin_token"
 
 export type AdminRole = "super_admin" | "scheme_editor" | "viewer"

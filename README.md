@@ -296,16 +296,19 @@ Check the frontend's `package.json` for the available scripts.
 
 The backend has **not yet been deployed publicly**. To run it locally, install the dependencies from the backend's dependency file, configure the database and required environment variables, and start the FastAPI application using its actual entry-point module.
 
-For example, if the application entry point is `app.main:app`:
+From the repository root:
 
 ```bash
+cd backend
+cp .env.example .env   # then fill in JWT_SECRET, OTP_PEPPER and the database settings
 pip install -r requirements.txt
-uvicorn app.main:app --reload --port 8001
+alembic upgrade head
+uvicorn app.main:app --reload --port 8000
 ```
 
-When the service is running and the routes are registered, FastAPI documentation may be available at `http://127.0.0.1:8001/docs`.
+The frontend calls `http://localhost:8000/api/v1` by default. To use another address, set `NEXT_PUBLIC_API_URL` in `frontend/.env.local`.
 
-The commands above are examples; use the actual paths and configuration in the repository.
+When the service is running and the routes are registered, FastAPI documentation may be available at `http://127.0.0.1:8000/docs`.
 
 **Deployment status:** the frontend deployment URL is a placeholder until the frontend is deployed. The backend is not yet publicly deployed, so public end-to-end scheme discovery should not be assumed to be available.
 
