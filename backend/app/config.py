@@ -1,5 +1,4 @@
 from functools import lru_cache
-from logging import config
 from urllib.parse import quote_plus
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
