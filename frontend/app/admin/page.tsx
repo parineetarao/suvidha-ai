@@ -17,8 +17,9 @@ import {
   type RecoveryRequest, type UserSummary,
 } from "@/lib/admin-api"
 import { ErrorText, Field, Notice, errorMessage } from "@/components/auth-ui"
+import { API_BASE_URL } from "@/lib/api-client"
 
-const API_ORIGIN = (process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000/api/v1").replace(/\/api\/v1\/?$/, "")
+const API_ORIGIN = API_BASE_URL.replace(/\/api\/v1\/?$/, "")
 
 type Tab = "overview" | "recovery" | "users" | "audit" | "admins" | "account"
 

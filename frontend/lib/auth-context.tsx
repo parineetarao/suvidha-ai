@@ -1,7 +1,7 @@
 "use client"
 
 import { createContext, useContext, useState, useCallback, useEffect, type ReactNode } from "react"
-import { apiPost, setAccessToken, ApiError } from "./api-client"
+import { apiPost, setAccessToken, refreshAccessToken, ApiError } from "./api-client"
 
 export interface User {
   id: string
@@ -38,15 +38,38 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [isLoading, setIsLoading] = useState(true)
 
   useEffect(() => {
+    // Only the user profile is cached in localStorage; the access token is
+    // in memory and is lost on reload. Restore it from the httpOnly refresh
+    // cookie. If the server says the session is over, drop the cached user
+    // instead of showing "logged in" while every request fails. If the
+    // server is just unavailable (5xx/network), stay signed in: the next
+    // API call retries the refresh on its own.
+    let cancelled = false
     const stored = localStorage.getItem(STORAGE_KEY)
-    if (stored) {
-      try {
-        setUser(JSON.parse(stored))
-      } catch {
-        localStorage.removeItem(STORAGE_KEY)
-      }
+    if (!stored) {
+      setIsLoading(false)
+      return
     }
-    setIsLoading(false)
+    let cached: User | null = null
+    try {
+      cached = JSON.parse(stored)
+    } catch {
+      localStorage.removeItem(STORAGE_KEY)
+      setIsLoading(false)
+      return
+    }
+    refreshAccessToken().then(({ sessionExpired }) => {
+      if (cancelled) return
+      if (sessionExpired) {
+        localStorage.removeItem(STORAGE_KEY)
+      } else {
+        setUser(cached)
+      }
+      setIsLoading(false)
+    })
+    return () => {
+      cancelled = true
+    }
   }, [])
 
   const requestOtp = useCallback(
@@ -75,10 +98,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const logout = useCallback(() => {
-    setAccessToken(null)
+    // /auth/logout needs the access token, so send it before clearing it
+    // (otherwise the server never revokes the refresh token).
+    const done = () => setAccessToken(null)
+    apiPost("/auth/logout").then(done, done)
     setUser(null)
     localStorage.removeItem(STORAGE_KEY)
-    apiPost("/auth/logout").catch(() => {})
   }, [])
 
   return (
