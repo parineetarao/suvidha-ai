@@ -15,6 +15,7 @@ authentication dependency is wired up.
 """
 
 import logging
+from collections import Counter
 
 import numpy as np
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -306,128 +307,21 @@ def smart_search_schemes(body: SchemeSearchIn, db: Session = Depends(get_db)):
 
 
 def _smart_search_uncached(body: SchemeSearchIn, db: Session) -> list[SchemeMatch]:
-    import logging
-    import os
-    import re
-
-    from app.services.candidate_filter import scheme_state_scope
-    from app.services.event_gate import blocked_enrolment, blocked_event
-    from app.services.intent import query_needs_details
     from app.services.lazy_translate import ensure_translated, translate_texts
-    from app.services.match_spec import (TOPIC_EXPANSION, confidence, evaluate, explain_parts, has_basis,
-                                         has_facts, normalize_profile, stage_plausible, status_of)
-    from app.services.name_match import find_name_matches
-    from app.services.query_understanding import extract_profile_from_query
+    from app.services.match_spec import explain_parts, status_of
+    from app.services.search_decision import (AUDIENCE, CORE_UNKNOWN, EXCLUDED, NOT_RELEVANT, OFF_TOPIC,
+                                              run_search)
 
-    log = logging.getLogger("smart_search")
-    max_results = int(os.environ.get("SMART_SEARCH_MAX", "200"))
-    pool = int(os.environ.get("SMART_SEARCH_POOL", "700"))
-    topical_k = int(os.environ.get("SMART_SEARCH_TOPICAL_K", "15"))
-    featured_bonus = int(os.environ.get("SMART_SEARCH_FEATURED_BONUS", "30"))
-    state_penalty = int(os.environ.get("SMART_SEARCH_STATE_PENALTY", "15"))
-    specific_at = int(os.environ.get("SMART_SEARCH_SPECIFIC_FACTS", "4"))
-
-    profile = dict(extract_profile_from_query(body.query))
-    if re.search(r"disab|divyang|handicap|दिव्यांग|अपंग|विकलांग", body.query, re.I):
-        profile["is_disabled"] = True
-    if query_needs_details(db, body.query, body.language, profile):
+    run = run_search(db, body.query, body.language)
+    if run.needs_details:
         return []
-    prof = normalize_profile(profile)
-    facts = has_facts(prof)
-    q_topics = set()
-    for t in prof["topics"]:
-        q_topics |= TOPIC_EXPANSION.get(t, {t})
-    n_facts = sum([
-        prof["age"] is not None or bool(prof["stage"]), bool(prof["gender"]), bool(prof["groups"]),
-        bool(prof["state"]), prof["income"] is not None, bool(prof["categories"]),
-        any(prof["flags"][k] is True for k in ("widow", "disabled", "bpl", "transgender")),
-        bool(prof["field"] or prof["levels"]),
-    ])
-    specific = n_facts >= specific_at
-
-    schemes = db.query(Scheme).filter(Scheme.is_published.is_(True)).all()
-    by_code = {s.scheme_code: s for s in schemes}
-    raw = hybrid_search(db, query=body.query, language=body.language, limit=pool) or []
-    rank_of = {r["scheme"].scheme_code: i for i, r in enumerate(raw)}
-    n_raw = max(len(raw), 1)
-
-    name_rows = db.query(Scheme.scheme_code, Scheme.name, Scheme.translations).filter(Scheme.is_published.is_(True)).all()
-    pinned_codes = find_name_matches(name_rows, body.query, body.language)
-
-    blank_ev = {"excluded": False, "violations": [], "core_unknown": [], "sec_unknown": [],
-                "core_sat": 0, "sec_sat": 0, "matched": [], "other": []}
-    entries = []
-    for code in pinned_codes:
-        s = by_code.get(code)
-        if not s:
-            continue
-        spec = (s.eligibility_rules or {}).get("match_spec")
-        ev = evaluate(spec, prof, scheme_state_scope(s)) if spec else dict(blank_ev)
-        entries.append({"key": 10**6, "conf": 60 if ev["excluded"] else 90, "rank": -1,
-                        "s": s, "ev": ev, "pinned": True})
-
-    seen_excl = seen_topic = seen_gate = 0
-    for s in schemes:
-        code = s.scheme_code
-        if code in pinned_codes:
-            continue
-        rules = s.eligibility_rules or {}
-        spec = rules.get("match_spec")
-        if not spec or not has_basis(spec):
-            continue
-        if blocked_event(s.name, spec, body.query) or blocked_enrolment(s.name, spec, s.eligibility_text, prof):
-            continue
-        scope = scheme_state_scope(s)
-        ev = evaluate(spec, prof, scope)
-        if ev["excluded"]:
-            seen_excl += 1
-            continue
-        rank = rank_of.get(code, n_raw)
-
-        topic_hit = False
-        if q_topics:
-            if spec.get("tags_v"):
-                topic_hit = bool(set(spec.get("topics") or []) & q_topics)
-                if not topic_hit:
-                    seen_topic += 1
-                    continue
-            elif rank >= topical_k:        # scheme not tagged yet: fall back to semantic closeness
-                seen_topic += 1
-                continue
-
-        sat = ev["core_sat"]
-        if facts:
-            plausible = stage_plausible(spec, prof)
-            if not (sat >= 1 or plausible or topic_hit):
-                seen_gate += 1
-                continue
-            if specific:
-                ok = not ev["core_unknown"]            # specific query: core criteria must be confirmed
-            else:
-                ok = len(ev["core_unknown"]) <= sat + (1 if plausible else 0) + (1 if topic_hit else 0)
-            if not ok:
-                seen_gate += 1
-                continue
-        elif not q_topics and rank >= topical_k:
-            seen_gate += 1
-            continue
-
-        conf = confidence(ev, 1 - rank / n_raw)
-        if conf < 15:
-            continue
-        key = 100 * sat + (40 if topic_hit else 0) + conf
-        if rules.get("featured"):
-            key += featured_bonus
-        if scope and not prof["state"]:
-            key -= state_penalty
-        entries.append({"key": key, "conf": conf, "rank": rank, "s": s, "ev": ev, "pinned": False})
-
-    entries.sort(key=lambda e: (-e["key"], e["rank"]))
-    final = entries[:max_results]
-    log.info("smart-search '%s': facts=%d specific=%s topics=%s profile=%s | %d excluded, %d off-topic, "
-             "%d gated out, %d returned", body.query[:60], n_facts, specific, sorted(q_topics),
-             {k: v for k, v in profile.items() if v not in (None, [], "")},
-             seen_excl, seen_topic, seen_gate, len(final))
+    final = run.final
+    gates = Counter(d.gate for d in run.decisions.values())
+    logging.getLogger("smart_search").info(
+        "smart-search '%s': facts=%d specific=%s topics=%s profile=%s | %d excluded, %d off-topic, "
+        "%d gated out, %d returned", body.query[:60], run.ctx.n_facts, run.ctx.specific, sorted(run.ctx.topics),
+        {k: v for k, v in run.profile.items() if v not in (None, [], "")},
+        gates[EXCLUDED], gates[OFF_TOPIC], gates[AUDIENCE] + gates[CORE_UNKNOWN] + gates[NOT_RELEVANT], len(final))
 
     # Result text is assembled from short phrases that are translated once and cached
     frame_m, frame_u = "Matches your details:", "To confirm eligibility we need:"
@@ -436,22 +330,22 @@ def _smart_search_uncached(body: SchemeSearchIn, db: Session) -> list[SchemeMatc
     uniq = [frame_m, frame_u, frame_p, frame_n]
     comps = []
     for e in final:
-        m, u = explain_parts(e["ev"])
-        extra = list(e["ev"]["violations"]) if (e["pinned"] and e["ev"]["excluded"]) else []
+        m, u = explain_parts(e.ev)
+        extra = list(e.ev["violations"]) if (e.pinned and e.ev["excluded"]) else []
         comps.append((m, u, extra))
         uniq += m + u + extra
     uniq = list(dict.fromkeys(uniq))
     if body.language != "en":
         tr = dict(zip(uniq, translate_texts(uniq, body.language)))
-        ensure_translated(db, [e["s"] for e in final], body.language)
+        ensure_translated(db, [e.scheme for e in final], body.language)
     else:
         tr = {x: x for x in uniq}
 
     results = []
     for e, (m, u, extra) in zip(final, comps):
-        s, ev = e["s"], e["ev"]
+        s, ev = e.scheme, e.ev
         parts = []
-        if e["pinned"]:
+        if e.pinned:
             parts.append(tr[frame_p])
             if extra:
                 parts.append(" ".join(tr[x] + "." for x in extra))
@@ -463,7 +357,7 @@ def _smart_search_uncached(body: SchemeSearchIn, db: Session) -> list[SchemeMatc
         status = "check_eligibility" if ev["excluded"] else status_of(ev)
         reasons = [
             MatchReasonOut(factor="status", matched=status, weight=0),
-            MatchReasonOut(factor="llm_eligibility", matched=text, weight=e["conf"]),
+            MatchReasonOut(factor="llm_eligibility", matched=text, weight=e.conf),
         ]
         if u:
             reasons.append(MatchReasonOut(factor="missing_information",
@@ -471,7 +365,7 @@ def _smart_search_uncached(body: SchemeSearchIn, db: Session) -> list[SchemeMatc
         results.append(SchemeMatch(
             scheme_id=s.scheme_code,
             name=s.localized("name", body.language),
-            match_score=e["conf"],
+            match_score=e.conf,
             reasons=reasons,
             warnings=[s.warning] if s.warning else [],
         ))

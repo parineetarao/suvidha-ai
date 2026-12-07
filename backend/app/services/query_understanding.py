@@ -154,9 +154,19 @@ def _load_cache():
     return _PCACHE
 
 
+def _cache_key(query):
+    return " ".join((query or "").lower().split())
+
+
+def has_cached_profile(query):
+    """False after a search means the extraction failed and an empty profile was used."""
+    with _LOCK:
+        return _cache_key(query) in _load_cache()
+
+
 def extract_profile_from_query(query):
     """Cached on disk, so repeated queries (and demo-day bursts) don't spend LLM quota."""
-    key = " ".join((query or "").lower().split())
+    key = _cache_key(query)
     with _LOCK:
         hit = _load_cache().get(key)
     if hit is not None:
