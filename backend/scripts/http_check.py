@@ -1,4 +1,7 @@
+import os
 import traceback
+
+os.environ["SMART_SEARCH_CACHE"] = "0"  # always show what the current code returns
 
 import app.db.base  # noqa: F401
 from fastapi.testclient import TestClient

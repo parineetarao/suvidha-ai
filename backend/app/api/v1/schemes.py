@@ -39,6 +39,7 @@ from app.schemas.scheme import (
     VoiceSchemeSearchIn,
     VoiceSchemeSearchOut,
 )
+from app.services import search_cache
 from app.services.embedding_service import embedding_service
 from app.services.matching_service import (
     UserProfile,
@@ -288,8 +289,11 @@ def smart_search_schemes(body: SchemeSearchIn, db: Session = Depends(get_db)):
     visit, and each uncached search holds a DB connection for seconds (LLM +
     translation), which exhausted the connection pool. A cache hit returns
     before the session touches the DB, so it uses no connection. Results
-    depend only on the request body, never on the user."""
-    key = cache.make_key("smart_search:v1", body.model_dump())
+    depend only on the request body, never on the user. Keys carry a code
+    stamp and SMART_SEARCH_CACHE=0 bypasses the cache (see search_cache)."""
+    if not search_cache.enabled():
+        return _smart_search_uncached(body, db)
+    key = search_cache.result_key(body.model_dump())
     hit = cache.get_bytes(key)
     if hit is not None:
         return _smart_search_results.validate_json(hit)

@@ -1,3 +1,7 @@
+import os
+
+os.environ["SMART_SEARCH_CACHE"] = "0"  # tests must exercise the current search logic
+
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, text

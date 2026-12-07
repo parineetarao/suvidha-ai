@@ -1,4 +1,7 @@
+import os
 import sys
+
+os.environ["SMART_SEARCH_CACHE"] = "0"  # always show what the current code returns
 
 import app.db.base  # noqa: F401
 from app.api.v1.schemes import smart_search_schemes
