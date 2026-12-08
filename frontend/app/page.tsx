@@ -353,7 +353,7 @@ export default function SuvidhaAILanding() {
               <Mic size={15} className="text-[#1A6B3C]" />
               <span className="text-[13px] font-semibold text-[#1A6B3C]">{g(S.landing.speakLang, lang)}</span>
             </button>
-            <span className="text-[11px] text-[#A8A29E] block mb-6">{g(S.landing.langList, lang)}</span>
+            <span className="text-[11px] text-[#A8A29E] block mb-6">{PICKER_LANGUAGES.map((l) => l.label).join(' · ')}</span>
 
             {/* Trust Signals Row */}
             <div className="flex flex-wrap gap-5 pt-4 mt-5 border-t border-[#F0EBE4] max-w-[540px]">
@@ -568,7 +568,7 @@ export default function SuvidhaAILanding() {
         <div className="max-w-7xl mx-auto flex justify-center items-center gap-9 flex-wrap">
           {[
             { number: '500+', label: g(S.landing.statSchemes, lang) },
-            { number: '10', label: g(S.landing.statLanguages, lang) },
+            { number: String(PICKER_LANGUAGES.length), label: g(S.landing.statLanguages, lang) },
             { number: g(S.landing.statTimeNum, lang), label: g(S.landing.statTime, lang) },
             { number: g(S.landing.statFreeNum, lang), label: g(S.landing.statFree, lang) },
           ].map((stat, idx) => (
@@ -1103,11 +1103,16 @@ export default function SuvidhaAILanding() {
 
           {/* Right: Links */}
           <div className="flex gap-6 text-[11px] text-[rgba(255,255,255,0.3)]">
-            {[g(S.landing.footerAbout, lang), g(S.landing.footerHelp, lang), g(S.landing.footerPrivacy, lang), g(S.landing.footerContact, lang)].map((link) => (
-              <a key={link} href="#" className="hover:text-[#E8690B] transition-colors">
-                {link}
-              </a>
-            ))}
+            <a href="#about" className="hover:text-[#E8690B] transition-colors">{g(S.landing.footerAbout, lang)}</a>
+            <button
+              type="button"
+              onClick={() => setShowHelpModal(true)}
+              className="bg-transparent border-none p-0 cursor-pointer text-inherit hover:text-[#E8690B] transition-colors"
+            >
+              {g(S.landing.footerHelp, lang)}
+            </button>
+            <Link href="/privacy" className="hover:text-[#E8690B] transition-colors">{g(S.landing.footerPrivacy, lang)}</Link>
+            <a href="mailto:suvidhaaiofficial@gmail.com" className="hover:text-[#E8690B] transition-colors">{g(S.landing.footerContact, lang)}</a>
           </div>
         </div>
       </footer>

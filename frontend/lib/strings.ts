@@ -32,6 +32,37 @@ export const S = {
     guestUser: { 'hi-IN': 'अतिथि उपयोगकर्ता', 'mr-IN': 'अतिथी वापरकर्ता', 'en-IN': 'Guest User', 'gu-IN': 'અતિથિ વપરાશકર્તા' } as Str,
     notLoggedIn: { 'hi-IN': 'लॉग इन नहीं है', 'mr-IN': 'लॉग इन केलेले नाही', 'en-IN': 'Not logged in', 'gu-IN': 'લૉગ ઇન કરેલ નથી' } as Str,
 
+    // Login prompts and plain-language errors. Server error text is never shown to the user.
+    loginBtn: { 'hi-IN': 'लॉग इन करें', 'mr-IN': 'लॉग इन करा', 'en-IN': 'Log in', 'gu-IN': 'લૉગ ઇન કરો' } as Str,
+    registerBtn: { 'hi-IN': 'नया खाता बनाएं', 'mr-IN': 'नवीन खाते तयार करा', 'en-IN': 'Create account', 'gu-IN': 'નવું ખાતું બનાવો' } as Str,
+    retry: { 'hi-IN': 'दोबारा कोशिश करें', 'mr-IN': 'पुन्हा प्रयत्न करा', 'en-IN': 'Try again', 'gu-IN': 'ફરી પ્રયાસ કરો' } as Str,
+    saving: { 'hi-IN': 'सहेजा जा रहा है…', 'mr-IN': 'जतन करत आहे…', 'en-IN': 'Saving…', 'gu-IN': 'સાચવી રહ્યા છીએ…' } as Str,
+    errNetwork: { 'hi-IN': 'कनेक्शन नहीं हो सका। अपना इंटरनेट जाँचें और दोबारा कोशिश करें।', 'mr-IN': 'कनेक्शन होऊ शकले नाही. तुमचे इंटरनेट तपासा आणि पुन्हा प्रयत्न करा.', 'en-IN': 'Could not connect. Check your internet and try again.', 'gu-IN': 'કનેક્શન થઈ શક્યું નથી. તમારું ઇન્ટરનેટ તપાસો અને ફરી પ્રયાસ કરો.' } as Str,
+    errBusy: { 'hi-IN': 'बहुत अधिक अनुरोध हो गए। एक मिनट रुककर दोबारा कोशिश करें।', 'mr-IN': 'खूप जास्त विनंत्या झाल्या. एक मिनिट थांबून पुन्हा प्रयत्न करा.', 'en-IN': 'Too many requests. Please wait a minute and try again.', 'gu-IN': 'ઘણી બધી વિનંતીઓ થઈ. એક મિનિટ રાહ જોઈને ફરી પ્રયાસ કરો.' } as Str,
+    errGeneric: { 'hi-IN': 'कुछ गड़बड़ हो गई। कृपया दोबारा कोशिश करें।', 'mr-IN': 'काहीतरी चूक झाली. कृपया पुन्हा प्रयत्न करा.', 'en-IN': 'Something went wrong. Please try again.', 'gu-IN': 'કંઈક ખોટું થયું. કૃપા કરી ફરી પ્રયાસ કરો.' } as Str,
+    profileSaveError: { 'hi-IN': 'आपकी जानकारी सहेजी नहीं जा सकी। कृपया दोबारा कोशिश करें।', 'mr-IN': 'तुमची माहिती जतन करता आली नाही. कृपया पुन्हा प्रयत्न करा.', 'en-IN': 'Could not save your details. Please try again.', 'gu-IN': 'તમારી વિગતો સાચવી શકાઈ નથી. કૃપા કરી ફરી પ્રયાસ કરો.' } as Str,
+    guestPrepNote: { 'hi-IN': 'आप लॉग इन नहीं हैं। आप फ़ॉर्म भर सकते हैं और दस्तावेज़ जाँच सकते हैं, लेकिन आपकी जानकारी सहेजी नहीं जाएगी और यह आवेदन ट्रैकर में नहीं दिखेगा।', 'mr-IN': 'तुम्ही लॉग इन केलेले नाही. तुम्ही फॉर्म भरू शकता आणि कागदपत्रे तपासू शकता, पण तुमची माहिती जतन होणार नाही आणि हा अर्ज ट्रॅकरमध्ये दिसणार नाही.', 'en-IN': 'You are not logged in. You can fill the form and check your documents, but your details will not be saved and this application will not appear in the tracker.', 'gu-IN': 'તમે લૉગ ઇન નથી. તમે ફોર્મ ભરી શકો છો અને દસ્તાવેજો તપાસી શકો છો, પરંતુ તમારી વિગતો સાચવવામાં આવશે નહીં અને આ અરજી ટ્રેકરમાં દેખાશે નહીં.' } as Str,
+    guestPrepLogin: { 'hi-IN': 'सहेजने और ट्रैक करने के लिए लॉग इन करें', 'mr-IN': 'जतन आणि ट्रॅक करण्यासाठी लॉग इन करा', 'en-IN': 'Log in to save and track', 'gu-IN': 'સાચવવા અને ટ્રેક કરવા માટે લૉગ ઇન કરો' } as Str,
+    trackerLoginPrompt: { 'hi-IN': 'अपने आवेदन देखने और ट्रैक करने के लिए लॉग इन करें।', 'mr-IN': 'तुमचे अर्ज पाहण्यासाठी आणि ट्रॅक करण्यासाठी लॉग इन करा.', 'en-IN': 'Log in to see and track your applications.', 'gu-IN': 'તમારી અરજીઓ જોવા અને ટ્રેક કરવા માટે લૉગ ઇન કરો.' } as Str,
+
+    // Scheme detail sections filled from GET /schemes/{code}/full
+    whoCanApply: { 'hi-IN': 'कौन आवेदन कर सकता है', 'mr-IN': 'कोण अर्ज करू शकते', 'en-IN': 'Who can apply', 'gu-IN': 'કોણ અરજી કરી શકે' } as Str,
+    faqHeading: { 'hi-IN': 'आम सवाल', 'mr-IN': 'नेहमीचे प्रश्न', 'en-IN': 'Common questions', 'gu-IN': 'સામાન્ય પ્રશ્નો' } as Str,
+
+    // Result list: all results, or the schemes saved in this browser
+    allResults: { 'hi-IN': 'सभी परिणाम', 'mr-IN': 'सर्व निकाल', 'en-IN': 'All results', 'gu-IN': 'બધાં પરિણામો' } as Str,
+    savedCount: { 'hi-IN': (n) => `⭐ सहेजी गई (${n})`, 'mr-IN': (n) => `⭐ जतन केलेल्या (${n})`, 'en-IN': (n) => `⭐ Saved (${n})`, 'gu-IN': (n) => `⭐ સાચવેલી (${n})` } as StrFn1,
+    noSavedSchemes: { 'hi-IN': 'अभी कोई योजना सहेजी नहीं गई। किसी योजना पर ☆ दबाकर उसे इस ब्राउज़र में सहेजें।', 'mr-IN': 'अद्याप कोणतीही योजना जतन केलेली नाही. योजनेवरील ☆ दाबून ती या ब्राउझरमध्ये जतन करा.', 'en-IN': 'No saved schemes yet. Press ☆ on a scheme to save it in this browser.', 'gu-IN': 'હજુ સુધી કોઈ યોજના સાચવી નથી. યોજના પર ☆ દબાવીને તેને આ બ્રાઉઝરમાં સાચવો.' } as Str,
+
+    // CSC locator
+    cscLocationDenied: { 'hi-IN': 'हमें आपका स्थान नहीं मिल सका। अपने पास के केंद्र खोजने के लिए 6 अंकों का पिन कोड डालें।', 'mr-IN': 'आम्हाला तुमचे स्थान मिळू शकले नाही. जवळची केंद्रे शोधण्यासाठी 6 अंकी पिन कोड टाका.', 'en-IN': 'We could not get your location. Enter your 6-digit PIN code to find centres near you.', 'gu-IN': 'અમને તમારું સ્થાન મળી શક્યું નથી. નજીકનાં કેન્દ્રો શોધવા માટે 6 અંકનો પિન કોડ નાખો.' } as Str,
+    cscPinPlaceholder: { 'hi-IN': 'पिन कोड', 'mr-IN': 'पिन कोड', 'en-IN': 'PIN code', 'gu-IN': 'પિન કોડ' } as Str,
+    cscPinSearch: { 'hi-IN': 'Maps पर खोजें', 'mr-IN': 'Maps वर शोधा', 'en-IN': 'Find on Maps', 'gu-IN': 'Maps પર શોધો' } as Str,
+    cscLoadError: { 'hi-IN': 'पास के केंद्र लोड नहीं हो सके। कृपया दोबारा कोशिश करें।', 'mr-IN': 'जवळची केंद्रे लोड करता आली नाहीत. कृपया पुन्हा प्रयत्न करा.', 'en-IN': 'Could not load nearby centres. Please try again.', 'gu-IN': 'નજીકનાં કેન્દ્રો લોડ થઈ શક્યાં નથી. કૃપા કરી ફરી પ્રયાસ કરો.' } as Str,
+    cscFinding: { 'hi-IN': 'आपके पास के CSC केंद्र खोजे जा रहे हैं…', 'mr-IN': 'तुमच्या जवळची CSC केंद्रे शोधत आहे…', 'en-IN': 'Finding CSC centres near you…', 'gu-IN': 'તમારી નજીકનાં CSC કેન્દ્રો શોધી રહ્યા છીએ…' } as Str,
+    cscNoneNearby: { 'hi-IN': 'आपके स्थान के पास कोई CSC केंद्र नहीं मिला। पिन कोड से Google Maps पर खोजें।', 'mr-IN': 'तुमच्या स्थानाजवळ कोणतेही CSC केंद्र सापडले नाही. पिन कोडने Google Maps वर शोधा.', 'en-IN': 'No CSC centre was found near your location. Search Google Maps by PIN code instead.', 'gu-IN': 'તમારા સ્થળની નજીક કોઈ CSC કેન્દ્ર મળ્યું નથી. પિન કોડથી Google Maps પર શોધો.' } as Str,
+    cscNoMatch: { 'hi-IN': 'इस सूची में कोई केंद्र मेल नहीं खाता। 6 अंकों का पिन कोड लिखकर Enter दबाएं और Google Maps पर खोजें।', 'mr-IN': 'या यादीतील कोणतेही केंद्र जुळत नाही. 6 अंकी पिन कोड लिहून Enter दाबा आणि Google Maps वर शोधा.', 'en-IN': 'No centre in this list matches. Type a 6-digit PIN code and press Enter to search Google Maps.', 'gu-IN': 'આ યાદીમાં કોઈ કેન્દ્ર મેળ ખાતું નથી. 6 અંકનો પિન કોડ લખીને Enter દબાવો અને Google Maps પર શોધો.' } as Str,
+
     navSchemes: { 'hi-IN': 'योजना खोज', 'mr-IN': 'योजना शोध', 'en-IN': 'Scheme Search', 'gu-IN': 'યોજના શોધ' } as Str,
     navCompare: { 'hi-IN': 'योजनाओं की तुलना', 'mr-IN': 'योजनांची तुलना', 'en-IN': 'Compare Schemes', 'gu-IN': 'યોજનાઓની સરખામણી' } as Str,
     navPrep: { 'hi-IN': 'आवेदन तैयारी', 'mr-IN': 'अर्ज तयारी', 'en-IN': 'Application Prep', 'gu-IN': 'અરજીની તૈયારી' } as Str,
@@ -61,10 +92,6 @@ export const S = {
     stopAudioAria: { 'hi-IN': 'आवाज़ बंद करें', 'mr-IN': 'आवाज थांबवा', 'en-IN': 'Stop the audio', 'gu-IN': 'અવાજ બંધ કરો' } as Str,
     showingAll: { 'hi-IN': (n) => `सभी ${n} योजनाएं दिखाई जा रही हैं`, 'mr-IN': (n) => `सर्व ${n} योजना दाखवत आहे`, 'en-IN': (n) => `Showing all ${n} schemes`, 'gu-IN': (n) => `બધી ${n} યોજનાઓ બતાવવામાં આવી રહી છે` } as StrFn1,
     schemesFound: { 'hi-IN': (n) => `${n} योजनाएं मिलीं`, 'mr-IN': (n) => `${n} योजना सापडल्या`, 'en-IN': (n) => `${n} schemes found`, 'gu-IN': (n) => `${n} યોજનાઓ મળી` } as StrFn1,
-    filterState: { 'hi-IN': 'राज्य: महाराष्ट्र', 'mr-IN': 'राज्य: महाराष्ट्र', 'en-IN': 'State: Maharashtra', 'gu-IN': 'રાજ્ય: મહારાષ્ટ્ર' } as Str,
-    filterAge: { 'hi-IN': 'आयु: 45', 'mr-IN': 'वय: 45', 'en-IN': 'Age: 45', 'gu-IN': 'ઉંમર: 45' } as Str,
-    filterOccupation: { 'hi-IN': 'व्यवसाय: किसान', 'mr-IN': 'व्यवसाय: शेतकरी', 'en-IN': 'Occupation: Farmer', 'gu-IN': 'વ્યવસાય: ખેડૂત' } as Str,
-    filterIncome: { 'hi-IN': 'आय: कम', 'mr-IN': 'उत्पन्न: कमी', 'en-IN': 'Income: Low', 'gu-IN': 'આવક: ઓછી' } as Str,
 
     bestMatch: { 'hi-IN': 'सर्वश्रेष्ठ मिलान', 'mr-IN': 'सर्वोत्तम जुळणी', 'en-IN': 'Best Match', 'gu-IN': 'શ્રેષ્ઠ મેળ' } as Str,
     highestBenefit: { 'hi-IN': 'सर्वाधिक लाभ', 'mr-IN': 'सर्वाधिक लाभ', 'en-IN': 'Highest Benefit', 'gu-IN': 'સૌથી વધુ લાભ' } as Str,
@@ -94,11 +121,6 @@ export const S = {
     modeOffline: { 'hi-IN': 'ऑफलाइन', 'mr-IN': 'ऑफलाइन', 'en-IN': 'offline', 'gu-IN': 'ઓફલાઇન' } as Str,
     modeCSC: { 'hi-IN': 'CSC', 'mr-IN': 'CSC', 'en-IN': 'csc', 'gu-IN': 'CSC' } as Str,
 
-    annual: { 'hi-IN': 'सालाना', 'mr-IN': 'वार्षिक', 'en-IN': 'Annual', 'gu-IN': 'વાર્ષિક' } as Str,
-    installments: { 'hi-IN': 'किस्तें', 'mr-IN': 'हप्ते', 'en-IN': 'Installments', 'gu-IN': 'હપ્તા' } as Str,
-    payments: { 'hi-IN': 'भुगतान', 'mr-IN': 'देयके', 'en-IN': 'Payments', 'gu-IN': 'ચુકવણી' } as Str,
-    direct: { 'hi-IN': 'सीधे', 'mr-IN': 'थेट', 'en-IN': 'Direct', 'gu-IN': 'સીધું' } as Str,
-    bankTransfer: { 'hi-IN': 'बैंक ट्रांसफर', 'mr-IN': 'बँक हस्तांतरण', 'en-IN': 'Bank Transfer', 'gu-IN': 'બેંક ટ્રાન્સફર' } as Str,
 
     generateDoc: { 'hi-IN': '📋 तैयारी दस्तावेज़ बनाएं', 'mr-IN': '📋 तयारी दस्तऐवज बनवा', 'en-IN': '📋 Generate Preparation Doc', 'gu-IN': '📋 તૈયારી દસ્તાવેજ બનાવો' } as Str,
     saveScheme: { 'hi-IN': '⭐ योजना सहेजें', 'mr-IN': '⭐ योजना जतन करा', 'en-IN': '⭐ Save Scheme', 'gu-IN': '⭐ યોજના સાચવો' } as Str,
@@ -122,16 +144,8 @@ export const S = {
     cmpBenefit: { 'hi-IN': 'लाभ राशि', 'mr-IN': 'लाभाची रक्कम', 'en-IN': 'Benefit Amount', 'gu-IN': 'લાભની રકમ' } as Str,
     cmpHowApply: { 'hi-IN': 'आवेदन कैसे करें', 'mr-IN': 'अर्ज कसा करावा', 'en-IN': 'How to Apply', 'gu-IN': 'અરજી કેવી રીતે કરવી' } as Str,
     cmpDocuments: { 'hi-IN': 'दस्तावेज़', 'mr-IN': 'कागदपत्रे', 'en-IN': 'Documents', 'gu-IN': 'દસ્તાવેજો' } as Str,
-    cmpProcessing: { 'hi-IN': 'प्रसंस्करण समय', 'mr-IN': 'प्रक्रिया वेळ', 'en-IN': 'Processing Time', 'gu-IN': 'પ્રક્રિયાનો સમય' } as Str,
-    cmpRejection: { 'hi-IN': 'अस्वीकृति जोखिम', 'mr-IN': 'नकार जोखीम', 'en-IN': 'Rejection Risk', 'gu-IN': 'અસ્વીકારનું જોખમ' } as Str,
-    cmpRecommended: { 'hi-IN': 'अनुशंसित', 'mr-IN': 'शिफारस केलेले', 'en-IN': 'Recommended', 'gu-IN': 'ભલામણ કરેલ' } as Str,
     cmpAction: { 'hi-IN': 'कार्रवाई', 'mr-IN': 'कृती', 'en-IN': 'Action', 'gu-IN': 'કાર્યવાહી' } as Str,
-    cmpStartHere: { 'hi-IN': '✓ यहाँ से शुरू करें', 'mr-IN': '✓ येथून सुरू करा', 'en-IN': '✓ Start Here', 'gu-IN': '✓ અહીંથી શરૂ કરો' } as Str,
-    cmpApplyNth: { 'hi-IN': (n) => `${n}. आवेदन करें`, 'mr-IN': (n) => `${n}. अर्ज करा`, 'en-IN': (n) => `Apply ${n}`, 'gu-IN': (n) => `${n}. અરજી કરો` } as StrFn1,
     cmpDocsCount: { 'hi-IN': (n) => `${n} दस्तावेज़`, 'mr-IN': (n) => `${n} कागदपत्रे`, 'en-IN': (n) => `${n} documents`, 'gu-IN': (n) => `${n} દસ્તાવેજો` } as StrFn1,
-    lowRisk: { 'hi-IN': 'कम', 'mr-IN': 'कमी', 'en-IN': 'Low', 'gu-IN': 'ઓછું' } as Str,
-    mediumRisk: { 'hi-IN': 'मध्यम', 'mr-IN': 'मध्यम', 'en-IN': 'Medium', 'gu-IN': 'મધ્યમ' } as Str,
-    highRisk: { 'hi-IN': 'उच्च', 'mr-IN': 'उच्च', 'en-IN': 'High', 'gu-IN': 'વધુ' } as Str,
 
     // Application-backend status (POST /applications) — authored for all 10
     // languages even though the rest of S.full is only hi/mr/en, since these
@@ -376,7 +390,6 @@ export const S = {
     chipWage: { 'hi-IN': 'दिहाड़ी मजदूर', 'mr-IN': 'रोजंदारी कामगार', 'en-IN': 'Daily Wage Worker', 'ta-IN': 'தினக்கூலி தொழிலாளி', 'te-IN': 'రోజువారీ కూలీ', 'kn-IN': 'ದಿನಗೂಲಿ ಕಾರ್ಮಿಕ', 'ml-IN': 'ദിവസക്കൂലിക്കാരൻ', 'bn-IN': 'দৈনিক মজুর', 'gu-IN': 'રોજમદાર મજૂર', 'pa-IN': 'ਦਿਹਾੜੀਦਾਰ ਮਜ਼ਦੂਰ' } as Str,
     chipHousing: { 'hi-IN': 'घर चाहिए', 'mr-IN': 'घर हवे', 'en-IN': 'Need Housing', 'ta-IN': 'வீடு தேவை', 'te-IN': 'ఇల్లు కావాలి', 'kn-IN': 'ಮನೆ ಬೇಕು', 'ml-IN': 'വീട് വേണം', 'bn-IN': 'বাড়ি প্রয়োজন', 'gu-IN': 'ઘર જોઈએ', 'pa-IN': 'ਘਰ ਚਾਹੀਦਾ' } as Str,
     speakLang: { 'hi-IN': 'अपनी भाषा में बोलें', 'mr-IN': 'तुमच्या भाषेत बोला', 'en-IN': 'Speak in your language', 'ta-IN': 'உங்கள் மொழியில் பேசுங்கள்', 'te-IN': 'మీ భాషలో మాట్లాడండి', 'kn-IN': 'ನಿಮ್ಮ ಭಾಷೆಯಲ್ಲಿ ಮಾತನಾಡಿ', 'ml-IN': 'നിങ്ങളുടെ ഭാഷയിൽ സംസാരിക്കൂ', 'bn-IN': 'আপনার ভাষায় বলুন', 'gu-IN': 'તમારી ભાષામાં બોલો', 'pa-IN': 'ਆਪਣੀ ਭਾਸ਼ਾ ਵਿੱਚ ਬੋਲੋ' } as Str,
-    langList: { 'hi-IN': 'हिंदी · अंग्रेज़ी · मराठी + 9 और', 'mr-IN': 'हिंदी · इंग्रजी · मराठी + 9 अधिक', 'en-IN': 'Hindi · English · Marathi + 9 more', 'ta-IN': 'தமிழ் · ஆங்கிலம் · இந்தி + 9 மேலும்', 'te-IN': 'తెలుగు · ఆంగ్లం · హిందీ + 9 మరిన్ని', 'kn-IN': 'ಕನ್ನಡ · ಇಂಗ್ಲಿಷ್ · ಹಿಂದಿ + 9 ಇನ್ನಷ್ಟು', 'ml-IN': 'മലയാളം · ഇംഗ്ലീഷ് · ഹിന്ദി + 9 കൂടുതൽ', 'bn-IN': 'বাংলা · ইংরেজি · হিন্দি + ৯টি আরও', 'gu-IN': 'ગુજરાતી · અંગ્રેજી · હિન્દી + 9 વધુ', 'pa-IN': 'ਪੰਜਾਬੀ · ਅੰਗਰੇਜ਼ੀ · ਹਿੰਦੀ + 9 ਹੋਰ' } as Str,
     trust1: { 'hi-IN': '500+ योजनाएं शामिल', 'mr-IN': '500+ योजना समाविष्ट', 'en-IN': '500+ schemes covered', 'ta-IN': '500+ திட்டங்கள் உள்ளடக்கம்', 'te-IN': '500+ పథకాలు కవర్ చేయబడ్డాయి', 'kn-IN': '500+ ಯೋಜನೆಗಳು ಒಳಗೊಂಡಿದೆ', 'ml-IN': '500+ പദ്ധതികൾ ഉൾപ്പെടുന്നു', 'bn-IN': '৫০০+ প্রকল্প অন্তর্ভুক্ত', 'gu-IN': '500+ યોજનાઓ આવરી લેવાયેલી', 'pa-IN': '500+ ਯੋਜਨਾਵਾਂ ਸ਼ਾਮਲ' } as Str,
     trust2: { 'hi-IN': 'केंद्र और राज्य सरकारें', 'mr-IN': 'केंद्र आणि राज्य सरकारे', 'en-IN': 'Central and state governments', 'ta-IN': 'மத்திய மற்றும் மாநில அரசுகள்', 'te-IN': 'కేంద్ర మరియు రాష్ట్ర ప్రభుత్వాలు', 'kn-IN': 'ಕೇಂದ್ರ ಮತ್ತು ರಾಜ್ಯ ಸರ್ಕಾರಗಳು', 'ml-IN': 'കേന്ദ്ര, സംസ്ഥാന സർക്കാരുകൾ', 'bn-IN': 'কেন্দ্র ও রাজ্য সরকার', 'gu-IN': 'કેન્દ્ર અને રાજ્ય સરકારો', 'pa-IN': 'ਕੇਂਦਰ ਅਤੇ ਰਾਜ ਸਰਕਾਰਾਂ' } as Str,
     trust3: { 'hi-IN': 'आधिकारिक स्रोतों से अद्यतन', 'mr-IN': 'अधिकृत स्रोतांकडून अद्ययावत', 'en-IN': 'Updated from official sources', 'ta-IN': 'அதிகாரப்பூர்வ ஆதாரங்களிலிருந்து புதுப்பிக்கப்பட்டது', 'te-IN': 'అధికారిక వనరుల నుండి నవీకరించబడింది', 'kn-IN': 'ಅಧಿಕೃತ ಮೂಲಗಳಿಂದ ನವೀಕರಿಸಲಾಗಿದೆ', 'ml-IN': 'ഔദ്യോഗിക സ്രോതസ്സുകളിൽ നിന്ന് പുതുക്കിയത്', 'bn-IN': 'সরকারি সূত্র থেকে হালনাগাদ', 'gu-IN': 'સત્તાવાર સ્રોતોમાંથી અપડેટ', 'pa-IN': 'ਅਧਿਕਾਰਤ ਸਰੋਤਾਂ ਤੋਂ ਅੱਪਡੇਟ' } as Str,

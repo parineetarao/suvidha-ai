@@ -2,6 +2,7 @@
 
 import React, { Suspense, useState, useEffect, useCallback, useRef } from 'react'
 import Image from 'next/image'
+import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { S, g, gf, type Lang, type Str } from '@/lib/strings'
 import type { DocumentType, DocumentReadinessResult, RequiredDocumentRef, NameComparison } from '@/lib/document-readiness/types'
@@ -24,6 +25,7 @@ import { FileCheck2, Trash2 } from 'lucide-react'
 import { apiPatch, apiPut, ApiError as ApiClientError } from "@/lib/api-client"
 import { useAuth } from "@/lib/auth-context"
 import { toUserPatchPayload, toProfilePutPayload } from "@/lib/profile-mapping"
+import { safeHttpUrl } from "@/lib/safe-url"
 import {
   createApplication,
   listApplications,
@@ -42,6 +44,7 @@ import {
   type ApiLanguage,
   type SchemeMatch as ApiSchemeMatch,
   type SchemeDetail as ApiSchemeDetail,
+  type SchemeFull as ApiSchemeFull,
   type MatchReason as ApiMatchReason,
 } from '@/lib/api'
 
@@ -97,13 +100,17 @@ type SchemeItem = {
   rejectionRisks: { risk: string; fix: string }[]
   rejectionRisksHindi: { risk: string; fix: string }[]
   rejectionRisksMr: { risk: string; fix: string }[]
-  steps: { text: string; mode: 'online' | 'offline' | 'csc' }[]
+  // The scheme's own apply steps when it has them (mode: null); otherwise
+  // one "Apply via <mode>" line per application mode.
+  steps: { text: string; mode: 'online' | 'offline' | 'csc' | null }[]
   stepsHindi: string[]
   stepsMr: string[]
   documents: string[]
   documentsHindi: string[]
   documentsMr: string[]
   officialUrl: string
+  eligibilityText: string
+  faqs: { question: string; answer: string }[]
   requiredDocuments: RequiredDocumentRef[]
   reasons: ApiMatchReason[]
 }
@@ -236,13 +243,16 @@ function matchToSchemeItem(match: ApiSchemeMatch, index: number): SchemeItem {
     steps: [], stepsHindi: [], stepsMr: [],
     documents: [], documentsHindi: [], documentsMr: [],
     officialUrl: '',
+    eligibilityText: '',
+    faqs: [],
     requiredDocuments: [],
     reasons: match.reasons,
   }
 }
 
 function detailToSchemeItem(
-  detail: ApiSchemeDetail,
+  // /schemes/{code}/full for the detail panel, /schemes/compare for the compare table.
+  detail: ApiSchemeDetail | ApiSchemeFull,
   index: number,
   matchScore: number,
   reasons: ApiMatchReason[],
@@ -258,6 +268,9 @@ function detailToSchemeItem(
     if (m.includes('online')) return 'online'
     return 'offline'
   }
+  const full = 'steps' in detail ? detail : null
+  const rules = 'eligibility_rules' in detail ? detail.eligibility_rules : null
+  const realSteps = (full?.steps ?? []).filter((step) => step && step.trim())
   return {
     id: index,
     schemeId: detail.scheme_code,
@@ -268,8 +281,8 @@ function detailToSchemeItem(
     headerColor: colors.header,
     ministry: detail.ministry ?? '',
     category: detail.category,
-    eligibilityGender: detail.eligibility_rules?.gender ?? null,
-    eligibilityOccupations: detail.eligibility_rules?.occupations ?? [],
+    eligibilityGender: rules?.gender ?? null,
+    eligibilityOccupations: rules?.occupations ?? [],
     amount: detail.benefits ?? detail.description ?? '',
     unit: '', unitHindi: '', unitMr: '',
     eligibility: eligibilityFromScore(matchScore),
@@ -280,16 +293,45 @@ function detailToSchemeItem(
     rejectionRisks: detail.rejection_risks,
     rejectionRisksHindi: detail.rejection_risks,
     rejectionRisksMr: detail.rejection_risks,
-    steps: detail.application_modes.map(mode => ({ text: applyStepText(mode), mode: applyMode(mode) })),
-    stepsHindi: detail.application_modes.map(mode => `${mode} के ज़रिए आवेदन करें`),
-    stepsMr: detail.application_modes.map(mode => `${mode} मार्गे अर्ज करा`),
+    // The server has already translated the real steps into the requested language.
+    steps: realSteps.length > 0
+      ? realSteps.map(text => ({ text, mode: null }))
+      : detail.application_modes.map(mode => ({ text: applyStepText(mode), mode: applyMode(mode) })),
+    stepsHindi: realSteps.length > 0 ? realSteps : detail.application_modes.map(mode => `${mode} के ज़रिए आवेदन करें`),
+    stepsMr: realSteps.length > 0 ? realSteps : detail.application_modes.map(mode => `${mode} मार्गे अर्ज करा`),
     documents: detail.documents_required,
     documentsHindi: detail.documents_required,
     documentsMr: detail.documents_required,
-    officialUrl: detail.application_url ?? detail.source_url ?? '',
+    officialUrl: safeHttpUrl(detail.application_url) || safeHttpUrl(detail.source_url),
+    eligibilityText: full?.eligibility_text ?? '',
+    faqs: full?.faqs ?? [],
     requiredDocuments: documentsRequiredToRefs(detail.documents_required),
     reasons,
   }
+}
+
+// POST /schemes/smart-search refuses a query longer than this.
+const MAX_QUERY_CHARS = 500
+
+// Schemes the user starred, kept in this browser only.
+const SAVED_SCHEMES_KEY = 'suvidha_saved_schemes'
+type SavedScheme = { id: string; name: string }
+
+/** True when the item came from a search, so it has a match score to show. */
+function hasMatchScore(scheme: SchemeItem): boolean {
+  return scheme.matchScore > 0 || scheme.reasons.length > 0
+}
+
+/** What to tell the user when a request fails. Never the server's own text. */
+function errorText(err: unknown, lang: Lang): string {
+  const offline = (err instanceof ApiError && err.network) || err instanceof TypeError
+  if (offline) return g(S.full.errNetwork, lang)
+  if ((err instanceof ApiError || err instanceof ApiClientError) && err.status === 429) return g(S.full.errBusy, lang)
+  return g(S.full.errGeneric, lang)
+}
+
+function isAuthError(err: unknown): boolean {
+  return err instanceof ApiClientError && (err.status === 401 || err.status === 403)
 }
 
 const EMPTY_SCHEME: SchemeItem = matchToSchemeItem(
@@ -340,7 +382,6 @@ function getStatusStepIndex(status: ApplicationStatus): number {
 }
 
 const helplineData = [
-  { name: 'Central Scheme Helpline', nameHindi: 'केंद्रीय योजना हेल्पलाइन', nameMr: 'केंद्रीय योजना हेल्पलाइन', number: '155261', hours: 'Mon–Sat · 9AM–6PM', hoursHindi: 'सोम–शनि · सुबह 9–शाम 6', hoursMr: 'सोम–शनि · सकाळी 9–संध्या. 6', languages: 'Hindi · English · Regional', languagesHindi: 'हिंदी · अंग्रेज़ी · क्षेत्रीय', languagesMr: 'हिंदी · इंग्रजी · प्रादेशिक', category: 'General', categoryHindi: 'सामान्य', categoryMr: 'सामान्य', categoryBg: '#F4F1EC', categoryColor: '#78716C', btnColor: '#1A6B3C' },
   { name: 'PM Kisan Helpline', nameHindi: 'पीएम किसान हेल्पलाइन', nameMr: 'पीएम किसान हेल्पलाइन', number: '155261', hours: 'Mon–Fri · 9AM–5PM', hoursHindi: 'सोम–शुक्र · सुबह 9–शाम 5', hoursMr: 'सोम–शुक्र · सकाळी 9–संध्या. 5', languages: 'Hindi · English · Regional', languagesHindi: 'हिंदी · अंग्रेज़ी · क्षेत्रीय', languagesMr: 'हिंदी · इंग्रजी · प्रादेशिक', category: 'Agriculture', categoryHindi: 'कृषि', categoryMr: 'शेती', categoryBg: '#F0FDF4', categoryColor: '#15803D', btnColor: '#1A6B3C' },
   { name: 'Ayushman Bharat Helpline', nameHindi: 'आयुष्मान भारत हेल्पलाइन', nameMr: 'आयुष्मान भारत हेल्पलाइन', number: '14555', hours: '24 × 7 Available', hoursHindi: '24 × 7 उपलब्ध', hoursMr: '24 × 7 उपलब्ध', languages: 'Hindi · English', languagesHindi: 'हिंदी · अंग्रेज़ी', languagesMr: 'हिंदी · इंग्रजी', category: 'Health', categoryHindi: 'स्वास्थ्य', categoryMr: 'आरोग्य', categoryBg: '#FEF2F2', categoryColor: '#DC2626', btnColor: '#DC2626' },
   { name: 'CSC Centre Helpline', nameHindi: 'CSC केंद्र हेल्पलाइन', nameMr: 'CSC केंद्र हेल्पलाइन', number: '1800-121-3468', hours: 'Mon–Sat · 9AM–6PM', hoursHindi: 'सोम–शनि · सुबह 9–शाम 6', hoursMr: 'सोम–शनि · सकाळी 9–संध्या. 6', languages: 'Hindi · English', languagesHindi: 'हिंदी · अंग्रेज़ी', languagesMr: 'हिंदी · इंग्रजी', category: 'CSC', categoryHindi: 'CSC', categoryMr: 'CSC', categoryBg: '#EFF6FF', categoryColor: '#1D4ED8', btnColor: '#1565C0' },
@@ -462,20 +503,24 @@ function FullModePageContent() {
   const [selectedScheme, setSelectedScheme] = useState<SchemeItem>(EMPTY_SCHEME)
   const [compareIds, setCompareIds] = useState<string[]>([])
   const [compareList, setCompareList] = useState<SchemeItem[]>([])
-  const [savedIds, setSavedIds] = useState<string[]>([])
+  const [savedSchemes, setSavedSchemes] = useState<SavedScheme[]>([])
+  const savedIds = savedSchemes.map((s) => s.id)
+  const [listFilter, setListFilter] = useState<'all' | 'saved'>('all')
   const [searchLoading, setSearchLoading] = useState(false)
   const [searchError, setSearchError] = useState<string | null>(null)
   const [detailLoading, setDetailLoading] = useState(false)
   const [detailError, setDetailError] = useState<string | null>(null)
   const [compareLoading, setCompareLoading] = useState(false)
   const [compareError, setCompareError] = useState<string | null>(null)
-  const [checkedDocs, setCheckedDocs] = useState<Record<number, boolean>>({ 0: true, 1: true })
+  const [checkedDocs, setCheckedDocs] = useState<Record<number, boolean>>({})
   const [referenceNumber, setReferenceNumber] = useState('')
   const [scriptLang, setScriptLang] = useState<'hindi' | 'marathi' | 'english'>('hindi')
   const [selectedCSC, setSelectedCSC] = useState(0)
   const [cscList, setCscList] = useState<CSCOut[]>([])
-  const [cscStatus, setCscStatus] = useState<'idle' | 'loading' | 'ready' | 'error'>('idle')
-  const [cscErrorMessage, setCscErrorMessage] = useState<string | null>(null)
+  // 'denied': no location (refused, timed out or unsupported), so the user gives a PIN code.
+  const [cscStatus, setCscStatus] = useState<'idle' | 'loading' | 'ready' | 'denied' | 'error'>('idle')
+  const [cscQuery, setCscQuery] = useState('')
+  const [cscPin, setCscPin] = useState('')
   const [trackerFilter, setTrackerFilter] = useState('all')
   // Voice input — same real backend (POST /voice/transcribe, faster-whisper)
   // and MediaRecorder pattern as Simple Mode's startRecording, not raw
@@ -488,8 +533,7 @@ function FullModePageContent() {
   const audioChunksRef = useRef<Blob[]>([])
   const mediaStreamRef = useRef<MediaStream | null>(null)
   const browserListenerRef = useRef<{ stop(): void } | null>(null)
-  const { user, isAuthenticated } = useAuth()
-  const [sortBy, setSortBy] = useState('match')
+  const { user, isAuthenticated, isLoading: authLoading } = useAuth()
   // Widened from a 3-language ('hi-IN'|'mr-IN'|'en-IN') selector to the
   // full app-wide Lang (10 codes) so voice input — and the search/compare
   // API calls, which already went through toApiLanguage — can actually be
@@ -535,6 +579,11 @@ function FullModePageContent() {
   const [applications, setApplications] = useState<ApplicationOut[]>([])
   const [applicationsLoading, setApplicationsLoading] = useState(false)
   const [applicationsError, setApplicationsError] = useState<string | null>(null)
+  // The server refused the saved login: the tracker asks the user to log in again.
+  const [applicationsAuthFailed, setApplicationsAuthFailed] = useState(false)
+  // The form was filled without a working login, so nothing was saved.
+  const [prepUnsaved, setPrepUnsaved] = useState(false)
+  const [profileSaveError, setProfileSaveError] = useState<string | null>(null)
   const [schemeNamesById, setSchemeNamesById] = useState<Record<string, string>>({})
   // The application row tied to the currently selected scheme, once known —
   // resolved either from a fresh createApplication() call or, for a
@@ -556,9 +605,11 @@ function FullModePageContent() {
     try {
       const list = await listApplications()
       setApplications(list)
+      setApplicationsAuthFailed(false)
       return list
-    } catch {
-      setApplicationsError(g(S.full.trackerLoadError, lang))
+    } catch (err) {
+      if (isAuthError(err)) setApplicationsAuthFailed(true)
+      else setApplicationsError(g(S.full.trackerLoadError, lang))
       return null
     } finally {
       setApplicationsLoading(false)
@@ -566,12 +617,19 @@ function FullModePageContent() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lang])
 
+  // Applications belong to an account: a guest has none to load, and asking
+  // the server would only fail. Loaded at login; the badge and tracker also
+  // refresh after actions that change the list (create, generate-letter).
   useEffect(() => {
-    refreshApplications()
-    // Only on mount — the badge/tracker refresh explicitly after actions
-    // that change the applications list (create, generate-letter).
+    if (isAuthenticated) {
+      refreshApplications()
+    } else {
+      setApplications([])
+      setApplicationsError(null)
+      setApplicationsAuthFailed(false)
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+  }, [isAuthenticated])
 
   // Lazily resolve scheme names for whatever's in `applications` but not yet
   // cached. GET /schemes/{id} can't be used here — it looks a scheme up by
@@ -699,6 +757,7 @@ function FullModePageContent() {
   // Fetches full scheme detail (GET /schemes/{id}) and shows it in the right
   // panel. matchScore/reasons/warnings come from the search hit that was
   // clicked, since the detail endpoint itself doesn't return relevance data.
+  const detailRunRef = useRef(0)
   const selectScheme = useCallback(async (
     schemeId: string,
     matchScore: number,
@@ -706,10 +765,13 @@ function FullModePageContent() {
     warnings: string[],
     index: number
   ) => {
+    // Only the newest request may fill the panel: a slow earlier answer is dropped.
+    const run = ++detailRunRef.current
     setDetailLoading(true)
     setDetailError(null)
     try {
       const detail = await apiGetScheme(schemeId, toApiLanguage(lang))
+      if (run !== detailRunRef.current) return
       setSelectedScheme(withName(detailToSchemeItem(detail, index, matchScore, reasons, warnings), detail.name))
       // Switching schemes — re-resolve the application context for THIS
       // scheme rather than carrying over whatever the previously selected
@@ -719,43 +781,67 @@ function FullModePageContent() {
       setApplicationStatus(existing ? 'exists' : 'idle')
       setLetterStatus('idle')
     } catch (err) {
-      setDetailError(err instanceof ApiError ? err.message : 'Failed to load scheme details.')
+      if (run !== detailRunRef.current) return
+      setDetailError(errorText(err, lang))
     } finally {
-      setDetailLoading(false)
+      if (run === detailRunRef.current) setDetailLoading(false)
     }
   }, [lang])
 
   const lastQueryRef = useRef('')
+  const searchRunRef = useRef(0)
+  // A scheme named in the link (?scheme=), shown in place of the first result.
+  const linkedSchemeRef = useRef('')
+  // Mirrors selectedScheme for runSearch, which must not re-run on every selection.
+  const selectedSchemeRef = useRef(selectedScheme)
+  useEffect(() => { selectedSchemeRef.current = selectedScheme }, [selectedScheme])
 
-  const runSearch = useCallback(async (query: string) => {
-    const trimmed = query.trim()
+  // keepSchemeId: the scheme to show afterwards in place of the first result
+  // (the one already open when only the language changed, or one from a link).
+  const runSearch = useCallback(async (query: string, keepSchemeId?: string) => {
+    const trimmed = query.trim().slice(0, MAX_QUERY_CHARS)
     if (!trimmed) return
     lastQueryRef.current = trimmed
+    // Only the newest search may fill the list: a slow earlier answer is dropped.
+    const run = ++searchRunRef.current
     setSearchLoading(true)
     setSearchError(null)
     try {
       const matches = await apiSearchSchemes(trimmed, toApiLanguage(lang), 20)
+      if (run !== searchRunRef.current) return
       const items = matches.map((m, i) => withName(matchToSchemeItem(m, i), m.name))
       setResults(items)
       setHasSearched(true)
-      if (items.length > 0) {
-        selectScheme(items[0].schemeId, items[0].matchScore, items[0].reasons, matches[0].warnings, 0)
-      } else {
+      const target = keepSchemeId ? items.find((item) => item.schemeId === keepSchemeId) : items[0]
+      if (target) {
+        selectScheme(target.schemeId, target.matchScore, target.reasons, target.warning ? [target.warning] : [], target.id)
+      } else if (keepSchemeId) {
+        // Not among the new results: keep it open, with the score it already had.
+        const open = selectedSchemeRef.current
+        const same = open.schemeId === keepSchemeId
+        selectScheme(keepSchemeId, same ? open.matchScore : 0, same ? open.reasons : [], [], same ? open.id : 0)
+      }
+      if (items.length === 0) {
         try {
           const u = await understandQuery(trimmed, toApiLanguage(lang))
+          if (run !== searchRunRef.current) return
           if (u.intent === 'needs_details' && u.message) setSearchError(u.message)
         } catch { /* the plain "0 schemes" state is fine */ }
       }
     } catch (err) {
-      setSearchError(err instanceof ApiError ? err.message : 'Search failed.')
+      if (run !== searchRunRef.current) return
+      setSearchError(errorText(err, lang))
       setResults([])
     } finally {
-      setSearchLoading(false)
+      if (run === searchRunRef.current) setSearchLoading(false)
     }
   }, [lang, selectScheme])
 
+  // A language change repeats the search in the new language and keeps the open scheme open.
   useEffect(() => {
-    if (lastQueryRef.current) runSearch(lastQueryRef.current)
+    if (lastQueryRef.current) {
+      runSearch(lastQueryRef.current, selectedSchemeRef.current.schemeId || linkedSchemeRef.current || undefined)
+    }
   }, [runSearch])
 
   // URL params on mount — homepage deep-links in via ?q=, ?panel=, ?lang=
@@ -776,8 +862,10 @@ function FullModePageContent() {
     }
     const q = searchParams.get('q')
     if (q) {
-      setSearchQuery(q)
-      runSearch(q)
+      // ?scheme= reopens one scheme: the link back from the login page uses it.
+      linkedSchemeRef.current = searchParams.get('scheme') ?? ''
+      setSearchQuery(q.slice(0, MAX_QUERY_CHARS))
+      runSearch(q, linkedSchemeRef.current || undefined)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchParams])
@@ -786,8 +874,51 @@ function FullModePageContent() {
     runSearch(searchQuery)
   }
 
-  const toggleSave = (id: string) => {
-    setSavedIds(prev => prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id])
+  useEffect(() => {
+    try {
+      const stored = JSON.parse(window.localStorage.getItem(SAVED_SCHEMES_KEY) ?? '[]')
+      if (Array.isArray(stored)) {
+        setSavedSchemes(stored.filter((s): s is SavedScheme => typeof s?.id === 'string' && typeof s?.name === 'string'))
+      }
+    } catch { /* no saved schemes, or storage is unavailable */ }
+  }, [])
+
+  const toggleSave = (scheme: SchemeItem) => {
+    if (!scheme.schemeId) return
+    setSavedSchemes(prev => {
+      const next = prev.some(s => s.id === scheme.schemeId)
+        ? prev.filter(s => s.id !== scheme.schemeId)
+        : [...prev, { id: scheme.schemeId, name: getSchemeName(scheme, lang) }]
+      try { window.localStorage.setItem(SAVED_SCHEMES_KEY, JSON.stringify(next)) } catch { /* kept for this visit only */ }
+      return next
+    })
+  }
+
+  // The list on screen: the search results, or the saved schemes. A saved
+  // scheme that is not in the current results is listed without a match score.
+  const visibleSchemes: SchemeItem[] = listFilter === 'saved'
+    ? savedSchemes.map((saved, i) =>
+        results.find(r => r.schemeId === saved.id)
+        ?? matchToSchemeItem({ scheme_id: saved.id, name: saved.name, match_score: 0, reasons: [], warnings: [] }, results.length + i))
+    : results
+
+  // "Fix →" on a result's warning opens that scheme at its rejection risks.
+  const risksRef = useRef<HTMLDivElement | null>(null)
+  const scrollToRisksRef = useRef(false)
+  useEffect(() => {
+    if (!scrollToRisksRef.current || detailLoading) return
+    scrollToRisksRef.current = false
+    risksRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+  }, [detailLoading, selectedScheme])
+
+  // Where the login page sends the user back to: this search and this scheme.
+  const loginHref = (panel?: ActivePanel) => {
+    const back = new URLSearchParams()
+    if (lastQueryRef.current) back.set('q', lastQueryRef.current)
+    if (selectedScheme.schemeId) back.set('scheme', selectedScheme.schemeId)
+    if (panel) back.set('panel', panel)
+    const query = back.toString()
+    return `/login?next=${encodeURIComponent(query ? `/full?${query}` : '/full')}`
   }
 
   const toggleCompare = (scheme: SchemeItem) => {
@@ -822,7 +953,7 @@ function FullModePageContent() {
         }))
       })
       .catch(err => {
-        if (!cancelled) setCompareError(err instanceof ApiError ? err.message : 'Failed to load comparison.')
+        if (!cancelled) setCompareError(errorText(err, lang))
       })
       .finally(() => {
         if (!cancelled) setCompareLoading(false)
@@ -831,19 +962,30 @@ function FullModePageContent() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [compareIds, lang])
 
+  // Ticks belong to one scheme's document list; a different scheme starts unticked.
+  useEffect(() => { setCheckedDocs({}) }, [selectedScheme.schemeId])
+
   const toggleDoc = (index: number) => {
     setCheckedDocs(prev => ({ ...prev, [index]: !prev[index] }))
   }
 
+  // Without a location Google Maps searches around wherever the user is; no city is assumed.
   const openMaps = () => {
+    const nearMe = () => window.open('https://www.google.com/maps/search/Common+Service+Centre+CSC+near+me', '_blank', 'noopener,noreferrer')
     if (navigator.geolocation) {
       navigator.geolocation.getCurrentPosition(
-        pos => window.open(`https://www.google.com/maps/search/Common+Service+Centre+CSC/@${pos.coords.latitude},${pos.coords.longitude},14z`, '_blank'),
-        () => window.open('https://www.google.com/maps/search/Common+Service+Centre+CSC+Pune', '_blank')
+        pos => window.open(`https://www.google.com/maps/search/Common+Service+Centre+CSC/@${pos.coords.latitude},${pos.coords.longitude},14z`, '_blank', 'noopener,noreferrer'),
+        nearMe
       )
     } else {
-      window.open('https://www.google.com/maps/search/Common+Service+Centre+CSC+Pune', '_blank')
+      nearMe()
     }
+  }
+
+  const isPinCode = (text: string) => /^\d{6}$/.test(text.trim())
+  const openMapsForPin = (pin: string) => {
+    if (!isPinCode(pin)) return
+    window.open(`https://www.google.com/maps/search/Common+Service+Centre+CSC+${pin.trim()}`, '_blank', 'noopener,noreferrer')
   }
 
   const openDirectionsTo = (csc: CSCOut) => {
@@ -852,7 +994,6 @@ function FullModePageContent() {
 
   const fetchNearbyCscs = async () => {
     setCscStatus('loading')
-    setCscErrorMessage(null)
     try {
       const position = await getCurrentPosition()
       const results = await getNearbyCscs(position.coords.latitude, position.coords.longitude)
@@ -860,12 +1001,17 @@ function FullModePageContent() {
       setSelectedCSC(0)
       setCscStatus('ready')
     } catch (err) {
-      setCscErrorMessage(err instanceof GeolocationPositionError
-        ? 'Location access denied — allow location access to find nearby CSCs.'
-        : err instanceof Error ? err.message : 'Could not load nearby CSCs.')
-      setCscStatus('error')
+      // A failed request is an error to retry; anything else means there is
+      // no location to search around, so the user is asked for a PIN code.
+      const requestFailed = err instanceof ApiClientError || err instanceof TypeError
+      setCscStatus(requestFailed ? 'error' : 'denied')
     }
   }
+
+  const cscWanted = cscQuery.trim().toLowerCase()
+  const visibleCscs = cscWanted
+    ? cscList.filter(csc => `${csc.name} ${csc.address}`.toLowerCase().includes(cscWanted))
+    : cscList
 
   useEffect(() => {
     if (activePanel === 'csc' && cscStatus === 'idle') {
@@ -1141,7 +1287,11 @@ Place: ${profileData.state}`
               {user?.full_name || user?.mobile_number || user?.email || g(S.full.guestUser, lang)}
             </div>
             <div style={{ fontSize: '9px', color: 'rgba(255,255,255,0.55)' }}>
-              {isAuthenticated ? (user?.mobile_number || user?.email || '') : g(S.full.notLoggedIn, lang)}
+              {isAuthenticated ? (user?.mobile_number || user?.email || '') : (
+                <Link href={loginHref()} style={{ color: '#FFD700', fontWeight: 700, textDecoration: 'underline' }}>
+                  {g(S.full.loginBtn, lang)}
+                </Link>
+              )}
             </div>
           </div>
           <div style={{ width: '6px', height: '6px', borderRadius: '50%', background: isAuthenticated ? '#4ADE80' : '#78716C', marginLeft: 'auto', flexShrink: 0 }}></div>
@@ -1292,6 +1442,7 @@ Place: ${profileData.state}`
                       }}
                       placeholder={g(S.full.searchPlaceholder, lang)}
                       value={searchQuery}
+                      maxLength={MAX_QUERY_CHARS}
                       onChange={(e) => setSearchQuery(e.target.value)}
                       onKeyDown={(e) => e.key === 'Enter' && handleSearch()}
                     />
@@ -1350,22 +1501,6 @@ Place: ${profileData.state}`
                       </button>
                     </div>
                   )}
-                  {hasSearched && (
-                    <div style={{ display: 'flex', gap: '5px', flexWrap: 'wrap', marginTop: '7px' }}>
-                      <span style={{ fontSize: '10px', fontWeight: 700, padding: '3px 9px', borderRadius: '99px', color: 'white', cursor: 'pointer', background: '#1A6B3C' }}>
-                        {g(S.full.filterState, lang)}
-                      </span>
-                      <span style={{ fontSize: '10px', fontWeight: 700, padding: '3px 9px', borderRadius: '99px', color: 'white', cursor: 'pointer', background: '#E8690B' }}>
-                        {g(S.full.filterAge, lang)}
-                      </span>
-                      <span style={{ fontSize: '10px', fontWeight: 700, padding: '3px 9px', borderRadius: '99px', color: 'white', cursor: 'pointer', background: '#7C3AED' }}>
-                        {g(S.full.filterOccupation, lang)}
-                      </span>
-                      <span style={{ fontSize: '10px', fontWeight: 700, padding: '3px 9px', borderRadius: '99px', color: 'white', cursor: 'pointer', background: '#0F766E' }}>
-                        {g(S.full.filterIncome, lang)}
-                      </span>
-                    </div>
-                  )}
                 </div>
 
                 {/* RESULTS HEADER */}
@@ -1378,19 +1513,21 @@ Place: ${profileData.state}`
                         : 'Type a query above and press Search'}
                   </div>
                   <div style={{ display: 'flex', gap: '4px' }}>
-                    {['match', 'amount', 'ease'].map(sort => (
+                    {/* Results arrive best match first. The second button lists the starred schemes. */}
+                    {(['all', 'saved'] as const).map(filter => (
                       <button
-                        key={sort}
+                        key={filter}
+                        aria-pressed={listFilter === filter}
                         style={{
                           fontSize: '10px', fontWeight: 700, padding: '3px 9px', borderRadius: '99px',
-                          border: '1px solid #E7E0D8', cursor: 'pointer',
-                          background: sortBy === sort ? '#E8690B' : 'white',
-                          color: sortBy === sort ? 'white' : '#57534E',
-                          borderColor: sortBy === sort ? '#E8690B' : '#E7E0D8'
+                          border: '1px solid #E7E0D8', cursor: 'pointer', fontFamily: 'inherit',
+                          background: listFilter === filter ? '#E8690B' : 'white',
+                          color: listFilter === filter ? 'white' : '#57534E',
+                          borderColor: listFilter === filter ? '#E8690B' : '#E7E0D8'
                         }}
-                        onClick={() => setSortBy(sort)}
+                        onClick={() => setListFilter(filter)}
                       >
-                        {sort === 'match' ? g(S.full.bestMatch, lang) : sort === 'amount' ? g(S.full.highestBenefit, lang) : g(S.full.easiest, lang)}
+                        {filter === 'all' ? g(S.full.allResults, lang) : gf(S.full.savedCount, lang, savedSchemes.length)}
                       </button>
                     ))}
                   </div>
@@ -1404,7 +1541,12 @@ Place: ${profileData.state}`
 
                 {/* RESULTS LIST */}
                 <div>
-                  {results.map(scheme => (
+                  {listFilter === 'saved' && savedSchemes.length === 0 && (
+                    <div style={{ padding: '16px 12px', textAlign: 'center', fontSize: '11px', color: '#78716C' }}>
+                      {g(S.full.noSavedSchemes, lang)}
+                    </div>
+                  )}
+                  {visibleSchemes.map(scheme => (
                     <div
                       key={scheme.schemeId}
                       style={{
@@ -1445,7 +1587,7 @@ Place: ${profileData.state}`
                             ))}
                           </div>
                         </div>
-                        <div style={{ width: '78px', flexShrink: 0 }}>
+                        <div style={{ width: '78px', flexShrink: 0, visibility: hasMatchScore(scheme) ? 'visible' : 'hidden' }}>
                           <div style={{ fontSize: '9px', fontWeight: 700, color: getEligibilityColor(scheme.eligibility), marginBottom: '2px' }}>
                             {scheme.matchLabel === 'High Match' ? g(S.full.highMatch, lang) : g(S.full.partialMatch, lang)}
                           </div>
@@ -1483,7 +1625,9 @@ Place: ${profileData.state}`
                                 cursor: 'pointer', fontSize: '10px', fontWeight: 700,
                                 color: savedIds.includes(scheme.schemeId) ? '#E8690B' : '#A8A29E'
                               }}
-                              onClick={(e) => { e.stopPropagation(); toggleSave(scheme.schemeId) }}
+                              aria-label={`${savedIds.includes(scheme.schemeId) ? g(S.full.schemeSaved, lang) : g(S.full.saveScheme, lang)}: ${getSchemeName(scheme, lang)}`}
+                              aria-pressed={savedIds.includes(scheme.schemeId)}
+                              onClick={(e) => { e.stopPropagation(); toggleSave(scheme) }}
                             >
                               {savedIds.includes(scheme.schemeId) ? '⭐' : '☆'}
                             </button>
@@ -1533,7 +1677,17 @@ Place: ${profileData.state}`
                             <line x1="12" y1="17" x2="12.01" y2="17" />
                           </svg>
                           <span style={{ fontSize: '9px', color: '#92400E', flex: 1 }}>{getSchemeWarning(scheme, lang)}</span>
-                          <span style={{ fontSize: '9px', color: '#D97706', fontWeight: 700, cursor: 'pointer' }}>{g(S.full.fixArrow, lang)}</span>
+                          <button
+                            type="button"
+                            style={{ fontSize: '9px', color: '#D97706', fontWeight: 700, cursor: 'pointer', background: 'none', border: 'none', padding: 0, fontFamily: 'inherit' }}
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              scrollToRisksRef.current = true
+                              selectScheme(scheme.schemeId, scheme.matchScore, scheme.reasons, scheme.warning ? [scheme.warning] : [], scheme.id)
+                            }}
+                          >
+                            {g(S.full.fixArrow, lang)}
+                          </button>
                         </div>
                       )}
                       {scheme.reasons.length > 0 && (
@@ -1558,8 +1712,10 @@ Place: ${profileData.state}`
                   </div>
                 )}
                 {detailLoading && (
-                  <div style={{ padding: '10px 12px', fontSize: '11px', color: '#78716C' }}>Loading scheme details…</div>
+                  <div style={{ padding: '10px 12px', fontSize: '11px', color: '#78716C' }}>{g(S.full.trackerLoading, lang)}</div>
                 )}
+                {/* Nothing is shown until a scheme has been chosen from the results. */}
+                {selectedScheme.schemeId && (<>
                 {/* HEADER */}
                 <div style={{ padding: '12px', background: selectedScheme.headerColor }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '6px' }}>
@@ -1576,7 +1732,7 @@ Place: ${profileData.state}`
                     </div>
                   </div>
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '6px' }}>
-                  <div style={{ display: 'inline-flex', alignItems: 'center', gap: '3px', borderRadius: '99px', padding: '2px 7px', fontSize: '9px', fontWeight: 700, background: selectedScheme.eligibility === 'eligible' ? '#F0FDF4' : '#FFFBEB', color: selectedScheme.eligibility === 'eligible' ? '#15803D' : '#D97706' }}>
+                  <div style={{ display: 'inline-flex', alignItems: 'center', gap: '3px', borderRadius: '99px', padding: '2px 7px', fontSize: '9px', fontWeight: 700, visibility: hasMatchScore(selectedScheme) ? 'visible' : 'hidden', background: selectedScheme.eligibility === 'eligible' ? '#F0FDF4' : '#FFFBEB', color: selectedScheme.eligibility === 'eligible' ? '#15803D' : '#D97706' }}>
                     {selectedScheme.eligibility === 'eligible' ? `${g(S.full.highMatch, lang)} — ` : `${g(S.full.partialMatch, lang)} — `}{gf(S.full.matchPercent, lang, selectedScheme.matchScore)}
                   </div>
                   {selectedScheme.schemeId && (
@@ -1597,20 +1753,6 @@ Place: ${profileData.state}`
                       {listeningTo === `detail:${selectedScheme.schemeId}` ? g(S.full.stopAudio, lang) : g(S.full.listen, lang)}
                     </button>
                   )}
-                  </div>
-                  <div style={{ display: 'flex', background: 'rgba(0,0,0,0.18)', borderRadius: '5px', overflow: 'hidden', marginTop: '6px' }}>
-                    <div style={{ flex: 1, padding: '5px 7px', borderRight: '1px solid rgba(255,255,255,0.1)' }}>
-                      <span style={{ fontSize: '10px', fontWeight: 700, color: 'white', fontFamily: 'Georgia, serif' }}>{selectedScheme.amount}</span>
-                      <span style={{ fontSize: '7px', color: 'rgba(255,255,255,0.5)', display: 'block', marginTop: '1px' }}>{g(S.full.annual, lang)}</span>
-                    </div>
-                    <div style={{ flex: 1, padding: '5px 7px', borderRight: '1px solid rgba(255,255,255,0.1)' }}>
-                      <span style={{ fontSize: '10px', fontWeight: 700, color: 'white' }}>{g(S.full.installments, lang)}</span>
-                      <span style={{ fontSize: '7px', color: 'rgba(255,255,255,0.5)', display: 'block', marginTop: '1px' }}>{g(S.full.payments, lang)}</span>
-                    </div>
-                    <div style={{ flex: 1, padding: '5px 7px' }}>
-                      <span style={{ fontSize: '10px', fontWeight: 700, color: 'white' }}>{g(S.full.direct, lang)}</span>
-                      <span style={{ fontSize: '7px', color: 'rgba(255,255,255,0.5)', display: 'block', marginTop: '1px' }}>{g(S.full.bankTransfer, lang)}</span>
-                    </div>
                   </div>
                 </div>
 
@@ -1633,8 +1775,20 @@ Place: ${profileData.state}`
                     )}
                   </div>
 
+                  {/* WHO CAN APPLY (the scheme's own eligibility text) */}
+                  {selectedScheme.eligibilityText && (
+                    <div>
+                      <div style={{ fontSize: '8px', textTransform: 'uppercase', letterSpacing: '0.07em', color: '#A8A29E', fontWeight: 700, marginBottom: '4px' }}>
+                        {g(S.full.whoCanApply, lang)}
+                      </div>
+                      <div style={{ fontSize: '10px', color: '#1C1917', lineHeight: 1.5, whiteSpace: 'pre-line' }}>
+                        {selectedScheme.eligibilityText}
+                      </div>
+                    </div>
+                  )}
+
                   {/* REJECTION RISKS */}
-                  <div>
+                  <div ref={risksRef}>
                     <div style={{ fontSize: '8px', textTransform: 'uppercase', letterSpacing: '0.07em', color: '#A8A29E', fontWeight: 700, marginBottom: '4px' }}>
                       {g(S.full.rejectionRisks, lang)}
                     </div>
@@ -1658,14 +1812,14 @@ Place: ${profileData.state}`
                         </div>
                         <div style={{ fontSize: '10px', color: '#1C1917', lineHeight: 1.4, flex: 1 }}>
                           {getSchemeStepTexts(selectedScheme, lang)[i]}
-                          <span style={{
+                          {step.mode && <span style={{
                             fontSize: '7px', fontWeight: 700, padding: '1px 4px', borderRadius: '99px',
                             marginLeft: '3px',
                             background: step.mode === 'online' ? '#F0FDF4' : step.mode === 'csc' ? '#EFF6FF' : '#FFFBEB',
                             color: step.mode === 'online' ? '#15803D' : step.mode === 'csc' ? '#1D4ED8' : '#D97706'
                           }}>
                             {step.mode === 'online' ? g(S.full.modeOnline, lang) : step.mode === 'csc' ? g(S.full.modeCSC, lang) : g(S.full.modeOffline, lang)}
-                          </span>
+                          </span>}
                         </div>
                       </div>
                     ))}
@@ -1700,6 +1854,21 @@ Place: ${profileData.state}`
                       </div>
                     ))}
                   </div>
+
+                  {/* COMMON QUESTIONS */}
+                  {selectedScheme.faqs.length > 0 && (
+                    <div>
+                      <div style={{ fontSize: '8px', textTransform: 'uppercase', letterSpacing: '0.07em', color: '#A8A29E', fontWeight: 700, marginBottom: '4px' }}>
+                        {g(S.full.faqHeading, lang)}
+                      </div>
+                      {selectedScheme.faqs.map((faq, i) => (
+                        <details key={i} style={{ marginBottom: '4px' }}>
+                          <summary style={{ fontSize: '10px', fontWeight: 700, color: '#1C1917', cursor: 'pointer', lineHeight: 1.4 }}>{faq.question}</summary>
+                          <div style={{ fontSize: '10px', color: '#57534E', lineHeight: 1.5, marginTop: '2px', paddingLeft: '12px' }}>{faq.answer}</div>
+                        </details>
+                      ))}
+                    </div>
+                  )}
                 </div>
 
                 {/* ACTION BUTTONS */}
@@ -1720,7 +1889,7 @@ Place: ${profileData.state}`
                       padding: '7px', fontSize: '10px', fontWeight: 700, cursor: 'pointer',
                       fontFamily: 'inherit', width: '100%'
                     }}
-                    onClick={() => toggleSave(selectedScheme.schemeId)}
+                    onClick={() => toggleSave(selectedScheme)}
                   >
                     {savedIds.includes(selectedScheme.schemeId) ? g(S.full.schemeSaved, lang) : g(S.full.saveScheme, lang)}
                   </button>
@@ -1734,17 +1903,21 @@ Place: ${profileData.state}`
                   >
                     {g(S.full.shareWA, lang)}
                   </button>
-                  <button
-                    style={{
-                      background: 'white', color: '#E8690B', border: '1.5px solid #FED7AA', borderRadius: '6px',
-                      padding: '7px', fontSize: '10px', fontWeight: 700, cursor: 'pointer',
-                      fontFamily: 'inherit', width: '100%'
-                    }}
-                    onClick={() => window.open(selectedScheme.officialUrl, '_blank')}
-                  >
-                    {g(S.full.officialSite, lang)}
-                  </button>
+                  {/* officialUrl is empty unless the scheme has a real http(s) address. */}
+                  {selectedScheme.officialUrl && (
+                    <button
+                      style={{
+                        background: 'white', color: '#E8690B', border: '1.5px solid #FED7AA', borderRadius: '6px',
+                        padding: '7px', fontSize: '10px', fontWeight: 700, cursor: 'pointer',
+                        fontFamily: 'inherit', width: '100%'
+                      }}
+                      onClick={() => window.open(selectedScheme.officialUrl, '_blank', 'noopener,noreferrer')}
+                    >
+                      {g(S.full.officialSite, lang)}
+                    </button>
+                  )}
                 </div>
+                </>)}
               </div>
             </div>
           )}
@@ -1795,7 +1968,7 @@ Place: ${profileData.state}`
                 </div>
               )}
               {compareLoading && (
-                <div style={{ textAlign: 'center', paddingTop: '40px', fontSize: '11px', color: '#78716C' }}>Loading comparison…</div>
+                <div style={{ textAlign: 'center', paddingTop: '40px', fontSize: '11px', color: '#78716C' }}>{g(S.full.trackerLoading, lang)}</div>
               )}
               {compareLoading ? null : compareList.length === 0 ? (
                 <div style={{ textAlign: 'center', paddingTop: '40px' }}>
@@ -1919,49 +2092,6 @@ Place: ${profileData.state}`
                     </div>
                   ))}
 
-                  {/* Processing Time Row */}
-                  <div style={{ background: '#F4F1EC', padding: '12px', fontSize: '10px', fontWeight: 700, color: '#57534E' }}>
-                    {g(S.full.cmpProcessing, lang)}
-                  </div>
-                  {compareList.map((scheme, index) => (
-                    <div key={scheme.id} style={{ background: 'white', padding: '12px', textAlign: 'center' }}>
-                      <div style={{ fontSize: '10px', color: '#1C1917' }}>
-                        {index === 0 ? '7–14' : index === 1 ? '14–30' : '30–90'} {lang === 'hi-IN' ? 'दिन' : lang === 'mr-IN' ? 'दिवस' : 'days'}
-                      </div>
-                    </div>
-                  ))}
-
-                  {/* Rejection Risk Row */}
-                  <div style={{ background: '#F4F1EC', padding: '12px', fontSize: '10px', fontWeight: 700, color: '#57534E' }}>
-                    {g(S.full.cmpRejection, lang)}
-                  </div>
-                  {compareList.map((scheme, index) => (
-                    <div key={scheme.id} style={{ background: 'white', padding: '12px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                      <div style={{
-                        fontSize: '9px', fontWeight: 700, padding: '3px 8px', borderRadius: '99px',
-                        background: index === 0 ? '#F0FDF4' : index === 1 ? '#FFFBEB' : '#FEF2F2',
-                        color: index === 0 ? '#15803D' : index === 1 ? '#D97706' : '#DC2626'
-                      }}>
-                        {index === 0 ? g(S.full.lowRisk, lang) : index === 1 ? g(S.full.mediumRisk, lang) : g(S.full.highRisk, lang)}
-                      </div>
-                    </div>
-                  ))}
-
-                  {/* Recommended Row */}
-                  <div style={{ background: '#F4F1EC', padding: '12px', fontSize: '10px', fontWeight: 700, color: '#57534E' }}>
-                    {g(S.full.cmpRecommended, lang)}
-                  </div>
-                  {compareList.map((scheme, index) => (
-                    <div key={scheme.id} style={{ background: 'white', padding: '12px', textAlign: 'center' }}>
-                      <div style={{
-                        fontSize: '10px', fontWeight: 700,
-                        color: index === 0 ? '#15803D' : '#57534E'
-                      }}>
-                        {index === 0 ? g(S.full.cmpStartHere, lang) : gf(S.full.cmpApplyNth, lang, index + 1)}
-                      </div>
-                    </div>
-                  ))}
-
                   {/* Action Row */}
                   <div style={{ background: '#F4F1EC', padding: '12px', fontSize: '10px', fontWeight: 700, color: '#57534E' }}>
                     {g(S.full.cmpAction, lang)}
@@ -2035,6 +2165,14 @@ Place: ${profileData.state}`
                   )}
                 </span>
               </div>
+              {!authLoading && !isAuthenticated && (
+                <div style={{ background: '#FFFBEB', border: '1px solid #FDE68A', borderRadius: '6px', padding: '8px 12px', marginBottom: '16px', textAlign: 'left', fontSize: '10.5px', color: '#92400E', lineHeight: 1.5 }}>
+                  {g(S.full.guestPrepNote, lang)}{' '}
+                  <Link href={loginHref('prep')} style={{ color: '#E8690B', fontWeight: 700, textDecoration: 'underline', whiteSpace: 'nowrap' }}>
+                    {g(S.full.guestPrepLogin, lang)} →
+                  </Link>
+                </div>
+              )}
               <button
                 style={{ background: '#E8690B', color: 'white', border: 'none', borderRadius: '8px', padding: '12px 24px', fontSize: '13px', fontWeight: 700, cursor: 'pointer', width: '100%', fontFamily: 'inherit' }}
                 onClick={() => setShowProfileForm(true)}
@@ -2053,15 +2191,30 @@ Place: ${profileData.state}`
               profileData={profileData}
               onFieldChange={updateProfile}
               onBack={() => setShowProfileForm(false)}
+              submitError={profileSaveError}
               onSubmit={async () => {
+                setProfileSaveError(null)
+                // A guest continues to the document check with nothing saved:
+                // the next screen says so and offers to log in.
+                const continueUnsaved = () => {
+                  setPrepUnsaved(true)
+                  setHasProfile(true)
+                  setShowProfileForm(false)
+                }
+                if (!isAuthenticated) {
+                  continueUnsaved()
+                  return
+                }
                 try {
                   await apiPatch("/users/me", toUserPatchPayload(profileData))
                   await apiPut("/users/me/profile", toProfilePutPayload(profileData))
+                  setPrepUnsaved(false)
                   setHasProfile(true)
                   setShowProfileForm(false)
                 } catch (err) {
-                  const message = err instanceof ApiError ? String(err.message) : "Could not save your profile. Please try again."
-                  alert(message)
+                  // A login the server no longer accepts is the guest case.
+                  if (isAuthError(err)) continueUnsaved()
+                  else setProfileSaveError(err instanceof TypeError ? g(S.full.errNetwork, lang) : g(S.full.profileSaveError, lang))
                   return
                 }
 
@@ -2146,6 +2299,16 @@ Place: ${profileData.state}`
                 </div>
               </div>
 
+              {(prepUnsaved || !isAuthenticated) && (
+                <div className="bg-[#FFFBEB] border border-[#FDE68A] rounded-[8px] px-3 py-2 mb-2" role="status">
+                  <p className="text-[10.5px] text-[#92400E] leading-[1.5]">
+                    {g(S.full.guestPrepNote, lang)}{' '}
+                    <Link href={loginHref('prep')} className="font-bold underline whitespace-nowrap" style={{ color: '#E8690B' }}>
+                      {g(S.full.guestPrepLogin, lang)} →
+                    </Link>
+                  </p>
+                </div>
+              )}
               <div className="bg-[#EFF6FF] border border-[#BFDBFE] rounded-[8px] px-3 py-2 mb-2">
                 <p className="text-[10.5px] text-[#1D4ED8] leading-[1.5]">{drt(DR.common.purposeStatement, lang)}</p>
               </div>
@@ -2300,6 +2463,19 @@ Place: ${profileData.state}`
                 </div>
               </div>
 
+              {!authLoading && (!isAuthenticated || applicationsAuthFailed) && (
+                <div style={{ background: 'white', borderRadius: '10px', border: '1px solid #E7E0D8', padding: '28px 16px', textAlign: 'center' }}>
+                  <p style={{ fontSize: '12px', color: '#57534E', marginBottom: '14px' }}>{g(S.full.trackerLoginPrompt, lang)}</p>
+                  <div style={{ display: 'flex', gap: '8px', justifyContent: 'center', flexWrap: 'wrap' }}>
+                    <Link href={loginHref('tracker')} style={{ fontSize: '11px', fontWeight: 700, padding: '8px 16px', borderRadius: '7px', background: '#E8690B', color: 'white', textDecoration: 'none' }}>
+                      {g(S.full.loginBtn, lang)}
+                    </Link>
+                    <Link href="/register" style={{ fontSize: '11px', fontWeight: 700, padding: '8px 16px', borderRadius: '7px', background: 'white', color: '#1A6B3C', border: '1.5px solid #BBF7D0', textDecoration: 'none' }}>
+                      {g(S.full.registerBtn, lang)}
+                    </Link>
+                  </div>
+                </div>
+              )}
               {applicationsLoading && applications.length === 0 && (
                 <div style={{ padding: '24px 12px', textAlign: 'center', fontSize: '11px', color: '#78716C' }}>
                   {g(S.full.trackerLoading, lang)}
@@ -2312,11 +2488,11 @@ Place: ${profileData.state}`
                     style={{ fontSize: '10px', fontWeight: 700, padding: '6px 10px', borderRadius: '6px', border: 'none', background: '#E8690B', color: 'white', cursor: 'pointer', fontFamily: 'inherit' }}
                     onClick={() => refreshApplications()}
                   >
-                    Retry
+                    {g(S.full.retry, lang)}
                   </button>
                 </div>
               )}
-              {!applicationsLoading && !applicationsError && applications.length === 0 && (
+              {isAuthenticated && !applicationsAuthFailed && !applicationsLoading && !applicationsError && applications.length === 0 && (
                 <div style={{ padding: '24px 12px', textAlign: 'center', fontSize: '11px', color: '#78716C' }}>
                   {g(S.full.trackerEmpty, lang)}
                 </div>
@@ -2440,26 +2616,66 @@ Place: ${profileData.state}`
                   type="text"
                   style={{ width: '100%', border: 'none', borderBottom: '1px solid #E7E0D8', padding: '10px 12px', fontSize: '11px', outline: 'none', fontFamily: 'inherit', color: '#1C1917' }}
                   placeholder={g(S.full.cscSearchPlaceholder, lang)}
+                  aria-label={g(S.full.cscSearchPlaceholder, lang)}
+                  value={cscQuery}
+                  onChange={(e) => setCscQuery(e.target.value)}
+                  onKeyDown={(e) => { if (e.key === 'Enter') openMapsForPin(cscQuery) }}
                 />
                 <div style={{ overflowY: 'auto', flex: 1 }}>
                   {cscStatus === 'loading' && (
-                    <div style={{ padding: '16px 12px', fontSize: '11px', color: '#78716C' }}>Finding CSCs near you…</div>
+                    <div style={{ padding: '16px 12px', fontSize: '11px', color: '#78716C' }}>{g(S.full.cscFinding, lang)}</div>
                   )}
                   {cscStatus === 'error' && (
                     <div style={{ padding: '12px' }}>
-                      <p style={{ fontSize: '11px', color: '#DC2626', marginBottom: '8px', lineHeight: 1.5 }}>{cscErrorMessage}</p>
+                      <p style={{ fontSize: '11px', color: '#DC2626', marginBottom: '8px', lineHeight: 1.5 }}>{g(S.full.cscLoadError, lang)}</p>
                       <button
                         style={{ fontSize: '10px', fontWeight: 700, padding: '6px 10px', borderRadius: '6px', border: 'none', background: '#E8690B', color: 'white', cursor: 'pointer', fontFamily: 'inherit' }}
                         onClick={fetchNearbyCscs}
                       >
-                        Retry
+                        {g(S.full.retry, lang)}
                       </button>
                     </div>
                   )}
-                  {cscStatus === 'ready' && cscList.length === 0 && (
-                    <div style={{ padding: '16px 12px', fontSize: '11px', color: '#78716C' }}>No CSCs found near your current location.</div>
+                  {/* No location, or no centre near it: search Google Maps by PIN code. */}
+                  {(cscStatus === 'denied' || (cscStatus === 'ready' && cscList.length === 0)) && (
+                    <div style={{ padding: '12px' }}>
+                      <p style={{ fontSize: '11px', color: '#57534E', marginBottom: '8px', lineHeight: 1.5 }}>
+                        {g(cscStatus === 'denied' ? S.full.cscLocationDenied : S.full.cscNoneNearby, lang)}
+                      </p>
+                      <div style={{ display: 'flex', gap: '6px' }}>
+                        <input
+                          type="tel"
+                          inputMode="numeric"
+                          maxLength={6}
+                          value={cscPin}
+                          onChange={(e) => setCscPin(e.target.value.replace(/\D/g, ''))}
+                          onKeyDown={(e) => { if (e.key === 'Enter') openMapsForPin(cscPin) }}
+                          placeholder={g(S.full.cscPinPlaceholder, lang)}
+                          aria-label={g(S.full.cscPinPlaceholder, lang)}
+                          style={{ flex: 1, minWidth: 0, border: '1.5px solid #E7E0D8', borderRadius: '6px', padding: '6px 8px', fontSize: '12px', outline: 'none', fontFamily: 'inherit', color: '#1C1917' }}
+                        />
+                        <button
+                          disabled={!isPinCode(cscPin)}
+                          style={{ fontSize: '10px', fontWeight: 700, padding: '6px 10px', borderRadius: '6px', border: 'none', background: '#E8690B', color: 'white', cursor: isPinCode(cscPin) ? 'pointer' : 'default', opacity: isPinCode(cscPin) ? 1 : 0.5, fontFamily: 'inherit', flexShrink: 0 }}
+                          onClick={() => openMapsForPin(cscPin)}
+                        >
+                          {g(S.full.cscPinSearch, lang)}
+                        </button>
+                      </div>
+                      {cscStatus === 'denied' && (
+                        <button
+                          style={{ fontSize: '10px', fontWeight: 700, color: '#1A6B3C', background: 'none', border: 'none', padding: 0, marginTop: '8px', cursor: 'pointer', textDecoration: 'underline', fontFamily: 'inherit' }}
+                          onClick={fetchNearbyCscs}
+                        >
+                          {g(S.full.retry, lang)}
+                        </button>
+                      )}
+                    </div>
                   )}
-                  {cscList.map((csc, index) => (
+                  {cscList.length > 0 && visibleCscs.length === 0 && (
+                    <div style={{ padding: '16px 12px', fontSize: '11px', color: '#78716C', lineHeight: 1.5 }}>{g(S.full.cscNoMatch, lang)}</div>
+                  )}
+                  {visibleCscs.map((csc, index) => (
                     <div
                       key={csc.id}
                       style={{
@@ -2538,12 +2754,6 @@ Place: ${profileData.state}`
                         onClick={() => window.open('tel:' + item.number.replace(/-/g, ''))}
                       >
                         {g(S.full.callNow, lang)}
-                      </button>
-                      <button
-                        style={{ flex: 1, padding: '7px', borderRadius: '6px', fontSize: '10px', fontWeight: 700, cursor: 'pointer', border: 'none', fontFamily: 'inherit', background: '#25D366', color: 'white', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '4px' }}
-                        onClick={() => window.open('https://wa.me/' + item.number.replace(/-/g, ''), '_blank')}
-                      >
-                        {g(S.full.waBtn, lang)}
                       </button>
                     </div>
                   </div>

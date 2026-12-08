@@ -6,7 +6,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type Dispatch, type 
 import { ScanLine } from 'lucide-react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import type { DocumentReadinessResult, DocumentType, NameComparison } from '@/lib/document-readiness/types';
-import { documentLabel } from '@/lib/document-readiness/document-registry';
+import { DOCUMENT_REGISTRY, classifyLabel, documentLabel } from '@/lib/document-readiness/document-registry';
 import { DR, drt } from '@/lib/document-readiness/translations';
 import { compareNames } from '@/lib/document-readiness/name-matching';
 import { DocumentReadinessCheck } from '@/components/document-readiness/DocumentReadinessCheck';
@@ -19,6 +19,8 @@ import { setSpeechMuted, speak, stopSpeaking } from '@/lib/speech-player';
 import { addFollowUp, canListenInBrowser, listenInBrowser, nothingUnderstood } from '@/lib/speech-input';
 import { searchSchemesFromVoiceText, type RealSchemeMatch, type ParsedVoiceProfile } from '@/lib/scheme-voice-search';
 import { getScheme as apiGetScheme } from '@/lib/api';
+import Link from 'next/link';
+import { useAuth } from '@/lib/auth-context';
 
 /** Document types for the ids in documentData. */
 const SIMPLE_DOC_TYPES: Record<string, DocumentType> = {
@@ -38,7 +40,8 @@ const SIMPLE_DOC_TYPES: Record<string, DocumentType> = {
 };
 
 function mapSimpleDocIdToType(id: string): DocumentType {
-  return SIMPLE_DOC_TYPES[id] ?? 'other';
+  // Cards built from a scheme's own document list use the document type as their id.
+  return SIMPLE_DOC_TYPES[id] ?? (id in DOCUMENT_REGISTRY ? (id as DocumentType) : 'other');
 }
 
 // docLocationMap has 3 languages only; the others fall back to Hindi.
@@ -848,7 +851,6 @@ const greetings: Record<UiLang, { msg1: string; msg2: string }> = {
 const botResponses = {
   'hi-IN': {
     processing: 'ठीक है, आपकी जानकारी के आधार पर, यहाँ कुछ योजनाएँ हैं:',
-    recommendation: (name: string) => 'सबसे पहले ' + name + ' के लिए आवेदन करें — सबसे आसान और सबसे ज़्यादा फायदा।',
     prepPromptText: 'CSC जाने से पहले क्या मैं आपको दस्तावेज़ जाँच में मदद करूं?',
     prepDecline: 'ठीक है। जब तैयार हों तब नीचे CSC खोजें दबाएं।',
     cscOpened: 'Google Maps खुल गया — नज़दीकी CSC केंद्र दिखाए गए हैं।',
@@ -858,7 +860,6 @@ const botResponses = {
   },
   'mr-IN': {
     processing: 'ठीक आहे, तुमच्या माहितीच्या आधारावर, येथे काही योजना आहेत:',
-    recommendation: (name: string) => 'सर्वप्रथम ' + name + ' साठी अर्ज करा — सर्वात सोपे आणि सर्वाधिक फायदा।',
     prepPromptText: 'CSC ला जाण्यापूर्वी मी तुम्हाला कागदपत्र तपासणीत मदत करू का?',
     prepDecline: 'ठीक आहे। तयार असाल तेव्हा खाली CSC शोधा दाबा।',
     cscOpened: 'Google Maps उघडले — जवळचे CSC केंद्र दाखवले आहेत।',
@@ -868,7 +869,6 @@ const botResponses = {
   },
   'en-IN': {
     processing: 'Based on your information, here are some schemes for you:',
-    recommendation: (name: string) => 'Start with ' + name + ' first — it is the easiest and most beneficial.',
     prepPromptText: 'Before going to the CSC, shall I help you with a document check?',
     prepDecline: 'Okay. When you are ready, tap Find Nearest CSC below.',
     cscOpened: 'Google Maps opened — nearby CSC centres are shown.',
@@ -878,7 +878,6 @@ const botResponses = {
   },
   'ta-IN': {
     processing: 'சரி, உங்கள் தகவலின் அடிப்படையில், இங்கே சில திட்டங்கள் உள்ளன:',
-    recommendation: (name: string) => 'முதலில் ' + name + '-க்கு விண்ணப்பிக்கவும் — மிக எளிதானது மற்றும் அதிக பயனுள்ளது.',
     prepPromptText: 'CSC-க்குச் செல்வதற்கு முன், ஆவண சரிபார்ப்பில் உங்களுக்கு உதவவா?',
     prepDecline: 'சரி. தயாராகும்போது கீழே CSC தேடு என்பதை அழுத்தவும்.',
     cscOpened: 'Google Maps திறக்கப்பட்டது — அருகிலுள்ள CSC மையங்கள் காட்டப்பட்டுள்ளன.',
@@ -888,7 +887,6 @@ const botResponses = {
   },
   'te-IN': {
     processing: 'సరే, మీ సమాచారం ఆధారంగా, ఇక్కడ కొన్ని పథకాలు ఉన్నాయి:',
-    recommendation: (name: string) => 'మొదట ' + name + ' కోసం దరఖాస్తు చేయండి — ఇది సులభమైనది మరియు ఎక్కువ ప్రయోజనకరమైనది.',
     prepPromptText: 'CSC‌కి వెళ్లే ముందు, పత్రాల తనిఖీలో నేను మీకు సహాయం చేయనా?',
     prepDecline: 'సరే. సిద్ధమైనప్పుడు క్రింద CSC వెతకండి నొక్కండి.',
     cscOpened: 'Google Maps తెరవబడింది — సమీప CSC కేంద్రాలు చూపబడ్డాయి.',
@@ -898,7 +896,6 @@ const botResponses = {
   },
   'kn-IN': {
     processing: 'ಸರಿ, ನಿಮ್ಮ ಮಾಹಿತಿಯ ಆಧಾರದ ಮೇಲೆ, ಇಲ್ಲಿ ಕೆಲವು ಯೋಜನೆಗಳಿವೆ:',
-    recommendation: (name: string) => 'ಮೊದಲು ' + name + 'ಗೆ ಅರ್ಜಿ ಸಲ್ಲಿಸಿ — ಇದು ಸುಲಭ ಮತ್ತು ಹೆಚ್ಚು ಪ್ರಯೋಜನಕಾರಿ.',
     prepPromptText: 'CSC‌ಗೆ ಹೋಗುವ ಮೊದಲು, ದಾಖಲೆ ಪರಿಶೀಲನೆಯಲ್ಲಿ ನಾನು ನಿಮಗೆ ಸಹಾಯ ಮಾಡಲೇ?',
     prepDecline: 'ಸರಿ. ಸಿದ್ಧರಾದಾಗ ಕೆಳಗೆ CSC ಹುಡುಕಿ ಒತ್ತಿ.',
     cscOpened: 'Google Maps ತೆರೆಯಲಾಗಿದೆ — ಹತ್ತಿರದ CSC ಕೇಂದ್ರಗಳನ್ನು ತೋರಿಸಲಾಗಿದೆ.',
@@ -908,7 +905,6 @@ const botResponses = {
   },
   'ml-IN': {
     processing: 'ശരി, നിങ്ങളുടെ വിവരങ്ങളുടെ അടിസ്ഥാനത്തിൽ, ഇതാ ചില പദ്ധതികൾ:',
-    recommendation: (name: string) => 'ആദ്യം ' + name + 'ന് അപേക്ഷിക്കുക — ഇത് ഏറ്റവും എളുപ്പവും കൂടുതൽ പ്രയോജനകരവുമാണ്.',
     prepPromptText: 'CSC‌യിലേക്ക് പോകുന്നതിന് മുമ്പ്, രേഖ പരിശോധനയിൽ ഞാൻ നിങ്ങളെ സഹായിക്കട്ടെ?',
     prepDecline: 'ശരി. തയ്യാറാകുമ്പോൾ താഴെ CSC കണ്ടെത്തുക അമർത്തുക.',
     cscOpened: 'Google Maps തുറന്നു — അടുത്തുള്ള CSC കേന്ദ്രങ്ങൾ കാണിച്ചിരിക്കുന്നു.',
@@ -918,7 +914,6 @@ const botResponses = {
   },
   'bn-IN': {
     processing: 'ঠিক আছে, আপনার তথ্যের ভিত্তিতে, এখানে কিছু প্রকল্প রয়েছে:',
-    recommendation: (name: string) => 'প্রথমে ' + name + '-এর জন্য আবেদন করুন — এটি সবচেয়ে সহজ এবং সবচেয়ে উপকারী।',
     prepPromptText: 'CSC‌তে যাওয়ার আগে, নথি পরীক্ষায় আমি কি আপনাকে সাহায্য করব?',
     prepDecline: 'ঠিক আছে। প্রস্তুত হলে নিচে CSC খুঁজুন চাপুন।',
     cscOpened: 'Google Maps খোলা হয়েছে — নিকটতম CSC কেন্দ্রগুলো দেখানো হয়েছে।',
@@ -928,7 +923,6 @@ const botResponses = {
   },
   'gu-IN': {
     processing: 'ઠીક છે, તમારી માહિતીના આધારે, અહીં કેટલીક યોજનાઓ છે:',
-    recommendation: (name: string) => 'પહેલા ' + name + ' માટે અરજી કરો — તે સૌથી સરળ અને સૌથી ફાયદાકારક છે.',
     prepPromptText: 'CSC પર જતા પહેલા, શું હું તમને દસ્તાવેજ ચકાસણીમાં મદદ કરું?',
     prepDecline: 'ઠીક છે. તૈયાર થાઓ ત્યારે નીચે CSC શોધો દબાવો.',
     cscOpened: 'Google Maps ખૂલી ગયું — નજીકના CSC કેન્દ્રો બતાવવામાં આવ્યા છે.',
@@ -938,7 +932,6 @@ const botResponses = {
   },
   'pa-IN': {
     processing: 'ਠੀਕ ਹੈ, ਤੁਹਾਡੀ ਜਾਣਕਾਰੀ ਦੇ ਆਧਾਰ ਤੇ, ਇੱਥੇ ਕੁਝ ਯੋਜਨਾਵਾਂ ਹਨ:',
-    recommendation: (name: string) => 'ਪਹਿਲਾਂ ' + name + ' ਲਈ ਅਰਜ਼ੀ ਦਿਓ — ਇਹ ਸਭ ਤੋਂ ਆਸਾਨ ਅਤੇ ਸਭ ਤੋਂ ਵੱਧ ਲਾਭਦਾਇਕ ਹੈ।',
     prepPromptText: 'CSC ਜਾਣ ਤੋਂ ਪਹਿਲਾਂ, ਕੀ ਮੈਂ ਤੁਹਾਡੀ ਦਸਤਾਵੇਜ਼ ਜਾਂਚ ਵਿੱਚ ਮਦਦ ਕਰਾਂ?',
     prepDecline: 'ਠੀਕ ਹੈ। ਜਦੋਂ ਤਿਆਰ ਹੋਵੋ ਤਾਂ ਹੇਠਾਂ CSC ਲੱਭੋ ਦਬਾਓ।',
     cscOpened: 'Google Maps ਖੁੱਲ੍ਹ ਗਿਆ — ਨਜ਼ਦੀਕੀ CSC ਕੇਂਦਰ ਦਿਖਾਏ ਗਏ ਹਨ।',
@@ -1058,6 +1051,9 @@ function missingDetailsPrompt(missingFields: string[], lang: UiLang): string {
 // and the question asked when nothing about the person was understood.
 // Voice is offered in these four languages; the others use Hindi.
 const CONFIRM_SECONDS = 3;
+const LOGIN_LABEL: Partial<Record<UiLang, string>> = {
+  'hi-IN': 'लॉग इन', 'mr-IN': 'लॉग इन', 'en-IN': 'Log in', 'gu-IN': 'લૉગ ઇન',
+};
 const MAX_QUERY_LENGTH = 1000; // POST /schemes/voice-search takes no more
 const DETAILS_TO_ASK = ['state', 'occupation', 'age', 'income', 'category'];
 type VoiceFlowStrings = { heard: (seconds: number) => string; searchNow: string; edit: string; askDetails: string };
@@ -1756,45 +1752,22 @@ function getDocTip(doc: DocumentItem, lang: UiLang): string {
   return doc.tip;
 }
 
-const visitScripts = {
-  farmer: {
-    hindi: 'नमस्ते। मुझे PM Kisan Samman Nidhi के लिए registration करवाना है। मैं एक किसान हूँ। कृपया New Farmer Registration में मदद करें।',
-    marathi: 'नमस्कार। मला PM Kisan Samman Nidhi साठी registration करायचे आहे. मी एक शेतकरी आहे. कृपया New Farmer Registration मध्ये मदत करा.',
-    english: 'Hello. I want to register for PM Kisan Samman Nidhi. I am a farmer. Please help me with New Farmer Registration.',
-  },
-  women: {
-    hindi: 'नमस्ते। मुझे उज्ज्वला योजना के लिए आवेदन करना है। कृपया form भरने में मदद करें।',
-    marathi: 'नमस्कार। मला उज्ज्वला योजनेसाठी अर्ज करायचा आहे. कृपया form भरण्यात मदत करा.',
-    english: 'Hello. I want to apply for PM Ujjwala Yojana. Please help me fill the application form.',
-  },
-  student: {
-    hindi: 'नमस्ते। मुझे PM Scholarship के लिए apply करना है। मैं अभी College में पढ़ता हूँ। कृपया मदद करें।',
-    marathi: 'नमस्कार। मला PM Scholarship साठी apply करायचे आहे. मी सध्या College मध्ये शिकतो. कृपया मदत करा.',
-    english: 'Hello. I want to apply for PM Scholarship. I am currently a college student. Please help me.',
-  },
-  housing: {
-    hindi: 'नमस्ते। मुझे PM Awas Yojana के लिए registration करवाना है। कृपया form और process के बारे में बताएं।',
-    marathi: 'नमस्कार। मला PM Awas Yojana साठी registration करायचे आहे. कृपया form आणि process बद्दल सांगा.',
-    english: 'Hello. I want to register for PM Awas Yojana. Please tell me about the form and process.',
-  },
-  senior: {
-    hindi: 'नमस्ते। मुझे वृद्धावस्था पेंशन और Ayushman Card के लिए apply करना है। कृपया मदद करें।',
-    marathi: 'नमस्कार। मला वृद्धापकाळ निवृत्तीवेतन आणि Ayushman Card साठी apply करायचे आहे. कृपया मदत करा.',
-    english: 'Hello. I want to apply for old age pension and Ayushman Card. Please help me.',
-  },
-  business: {
-    hindi: 'नमस्ते। मुझे Mudra Loan के लिए apply करना है। मेरा छोटा व्यापार है। कृपया process बताएं।',
-    marathi: 'नमस्कार। मला Mudra Loan साठी apply करायचे आहे. माझा लहान व्यवसाय आहे. कृपया process सांगा.',
-    english: 'Hello. I want to apply for Mudra Loan. I have a small business. Please explain the process.',
-  },
-  // No specific scheme/occupation claim — used when the matched scheme
-  // doesn't map to any of the more specific buckets above.
-  general: {
-    hindi: 'नमस्ते। मुझे एक सरकारी योजना के लिए आवेदन करने में मदद चाहिए। कृपया प्रक्रिया समझाएं।',
-    marathi: 'नमस्कार। मला एका सरकारी योजनेसाठी अर्ज करण्यास मदत हवी आहे. कृपया प्रक्रिया समजावून सांगा.',
-    english: 'Hello. I need help applying for a government scheme. Please explain the process.',
-  },
-};
+/** What to say at the CSC. Names the scheme the checklist is for; with no scheme, names none. */
+function visitScript(schemeName: string, scriptLang: ScriptLang): string {
+  const name = schemeName.trim();
+  if (!name) {
+    return {
+      hindi: 'नमस्ते। मुझे एक सरकारी योजना के लिए आवेदन करने में मदद चाहिए। कृपया प्रक्रिया समझाएं।',
+      marathi: 'नमस्कार। मला एका सरकारी योजनेसाठी अर्ज करण्यास मदत हवी आहे. कृपया प्रक्रिया समजावून सांगा.',
+      english: 'Hello. I need help applying for a government scheme. Please explain the process.',
+    }[scriptLang];
+  }
+  return {
+    hindi: `नमस्ते। मुझे ${name} के लिए आवेदन करना है। कृपया आवेदन करने में मदद करें।`,
+    marathi: `नमस्कार। मला ${name} साठी अर्ज करायचा आहे. कृपया अर्ज करण्यात मदत करा.`,
+    english: `Hello. I want to apply for ${name}. Please help me with the application.`,
+  }[scriptLang];
+}
 
 const docLocationMap: Record<string, Record<DocOfficeLang, string>> = {
   aadhaar: { 'hi-IN': 'आधार केंद्र या Post Office', 'mr-IN': 'आधार केंद्र किंवा पोस्ट ऑफिस', 'en-IN': 'Aadhaar Centre or Post Office' },
@@ -1824,6 +1797,48 @@ type DocumentItem = (typeof documentData)[SchemeCategory][number];
 // on the backend (data-quality gap, not something to paper over here) —
 // those honestly fall through to 'general' rather than being forced into
 // one of the specific buckets.
+// These cards' tips state a rule of one particular scheme (a marks cut-off, a BPL card, a loan size),
+// so they are not shown when the card is used for another scheme.
+const SCHEME_SPECIFIC_TIPS = new Set(['ration', 'marriage', 'marksheet', 'pan']);
+
+/**
+ * The checklist for one scheme, built from the documents that scheme itself lists
+ * (documents_required from GET /schemes/{code}). A scheme with no list gets the general four.
+ */
+function docsForScheme(documentsRequired: string[] | null | undefined): DocumentItem[] {
+  const cards = new Map<DocumentType, DocumentItem>();
+  for (const list of [documentData.general, ...Object.values(documentData)]) {
+    for (const card of list) {
+      const type = mapSimpleDocIdToType(card.id);
+      if (!cards.has(type)) cards.set(type, card);
+    }
+  }
+  const docs: DocumentItem[] = [];
+  const seen = new Set<string>();
+  for (const raw of documentsRequired ?? []) {
+    const label = String(raw).replace(/_/g, ' ').trim();
+    if (!label) continue;
+    const type = classifyLabel(label);
+    const card = type === 'other' ? undefined : cards.get(type);
+    const named = (hi: string, en: string, mr: string) => ({ nameHindi: hi, nameEnglish: en, nameMr: mr, tip: '', tipEnglish: '', tipMr: '' });
+    let item: DocumentItem;
+    if (type === 'other') {
+      // No card for it: shown under the scheme's own wording.
+      item = { id: `other:${label.toLowerCase()}`, ...named(label, label, label), imgSrc: '', fallbackColor: '#57534E', required: true };
+    } else if (!card) {
+      item = { id: type, ...named(documentLabel(type, 'hi-IN'), documentLabel(type, 'en-IN'), documentLabel(type, 'mr-IN')), imgSrc: '', fallbackColor: '#57534E', required: true };
+    } else if (SCHEME_SPECIFIC_TIPS.has(card.id)) {
+      item = { ...card, ...named(documentLabel(type, 'hi-IN'), documentLabel(type, 'en-IN'), documentLabel(type, 'mr-IN')) };
+    } else {
+      item = card;
+    }
+    if (seen.has(item.id)) continue;
+    seen.add(item.id);
+    docs.push(item);
+  }
+  return docs.length > 0 ? docs : documentData.general;
+}
+
 function deriveDocCategory(backendCategory: string | null | undefined): SchemeCategory {
   const c = (backendCategory ?? '').toLowerCase();
   if (!c) return 'general';
@@ -1884,12 +1899,14 @@ function DocVisualCard({
             {firstChar}
           </span>
         </div>
-        <img
-          src={doc.imgSrc}
-          alt={docName}
-          onError={(e) => { e.currentTarget.style.display = 'none'; }}
-          style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', zIndex: 1 }}
-        />
+        {doc.imgSrc && (
+          <img
+            src={doc.imgSrc}
+            alt={docName}
+            onError={(e) => { e.currentTarget.style.display = 'none'; }}
+            style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', zIndex: 1 }}
+          />
+        )}
         <div className="absolute top-1.5 right-1.5 w-[22px] h-[22px] rounded-full flex items-center justify-center text-white">
           {status === 'yes' && (
             <span className="w-[22px] h-[22px] rounded-full bg-[#1A6B3C] flex items-center justify-center">
@@ -1915,7 +1932,7 @@ function DocVisualCard({
         <span className="text-[12px] font-extrabold block mb-px" style={{ color: nameColor }}>
           {docName}
         </span>
-        <span className="text-[9px] text-[#78716C] leading-[1.4] block mb-1.5">{docTip}</span>
+        {docTip && <span className="text-[9px] text-[#78716C] leading-[1.4] block mb-1.5">{docTip}</span>}
         {doc.required && (
           <div className="flex items-center gap-1 mb-1">
             <span className="w-1 h-1 rounded-full bg-[#DC2626]" />
@@ -1980,7 +1997,8 @@ function DocVisualCard({
 }
 
 function DocCheckCard({
-  category,
+  docs,
+  schemeName,
   docCheckState,
   setDocCheckState,
   findNearestCSC,
@@ -1992,7 +2010,8 @@ function DocCheckCard({
   resp,
   lang,
 }: {
-  category: SchemeCategory;
+  docs: DocumentItem[];
+  schemeName: string;
   docCheckState: Record<string, DocCheckStatus>;
   setDocCheckState: Dispatch<SetStateAction<Record<string, DocCheckStatus>>>;
   findNearestCSC: () => void;
@@ -2004,7 +2023,6 @@ function DocCheckCard({
   resp: typeof botResponses[UiLang];
   lang: UiLang;
 }) {
-  const docs = documentData[category] || documentData.general;
   const checkedCount = Object.values(docCheckState).filter((v) => v === 'yes').length;
   const totalCount = docs.length;
   const progressPct = totalCount > 0 ? Math.round((checkedCount / totalCount) * 100) : 0;
@@ -2016,8 +2034,7 @@ function DocCheckCard({
     setDocCheckState((prev) => ({ ...prev, [docId]: answer }));
   };
 
-  const scriptText =
-    visitScripts[category]?.[scriptLang] ?? visitScripts.general.hindi;
+  const scriptText = visitScript(schemeName, scriptLang);
 
   // Document Readiness Check (OCR-based) — layered on top of the existing Yes/No checklist above.
   const [readinessResults, setReadinessResults] = useState<Partial<Record<string, DocumentReadinessResult>>>({});
@@ -2176,8 +2193,7 @@ function DocCheckCard({
                     type="button"
                     className="w-full bg-[#25D366] text-white rounded-lg py-2 text-[12px] font-bold border-none cursor-pointer flex items-center justify-center gap-1.5"
                     onClick={() => {
-                      const script = visitScripts[category]?.[scriptLang] ?? visitScripts.general.hindi;
-                      window.open(`https://wa.me/?text=${encodeURIComponent(script)}`, '_blank');
+                      window.open(`https://wa.me/?text=${encodeURIComponent(scriptText)}`, '_blank');
                     }}
                   >
                     <svg viewBox="0 0 32 32" width="14" height="14" fill="white">
@@ -2281,6 +2297,7 @@ function Waveform({ isRecording, isTranscribing }: { isRecording: boolean; isTra
 
 export default function SimpleModePage() {
   const router = useRouter();
+  const { user, isAuthenticated } = useAuth();
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
   const msgIdRef = useRef(0);
 
@@ -2308,6 +2325,9 @@ export default function SimpleModePage() {
 
   const [docCheckState, setDocCheckState] = useState<Record<string, DocCheckStatus>>({});
   const [docCheckCategory, setDocCheckCategory] = useState('');
+  // The checklist and the CSC script are for the top result of the last search.
+  const [docCheckDocs, setDocCheckDocs] = useState<DocumentItem[]>(documentData.general);
+  const [docCheckSchemeName, setDocCheckSchemeName] = useState('');
   const [autoSpeak, setAutoSpeak] = useState(true);
   const [selectedLang, setSelectedLang] = useState('hi-IN');
   const [showPincodeInput, setShowPincodeInput] = useState(false);
@@ -2515,15 +2535,19 @@ export default function SimpleModePage() {
       // comment for why. scheme_id here is the scheme_code (not a UUID),
       // matching what GET /schemes/{scheme_id} expects.
       let category: SchemeCategory = 'general'
+      let schemeDocs: DocumentItem[] = documentData.general
       if (results[0]) {
         try {
           const detail = await apiGetScheme(results[0].scheme_id, voiceLang)
           category = deriveDocCategory(detail.category)
+          schemeDocs = docsForScheme(detail.documents_required)
         } catch {
           category = 'general'
         }
       }
       setDocCheckCategory(category)
+      setDocCheckDocs(schemeDocs)
+      setDocCheckSchemeName(results[0]?.name ?? '')
 
       setTimeout(() => {
         setIsTyping(false)
@@ -2558,14 +2582,6 @@ export default function SimpleModePage() {
         // The request for missing details is under the cards; many users cannot read it.
         if (data.missing_fields.length > 0) speak(missingDetailsPrompt(data.missing_fields, resolveUiLang(lang)), lang);
       }, 1800)
-
-      if (results[0]) {
-        setTimeout(() => {
-          const curLang = selectedLangRef.current as UiLang;
-          const resp = botResponses[curLang] || botResponses['hi-IN']
-          addMsg({ type: 'bot', text: resp.recommendation(results[0].name), timestamp: getTime() })
-        }, 2600)
-      }
 
       setTimeout(() => {
         const lang = selectedLangRef.current as UiLang;
@@ -2923,12 +2939,6 @@ export default function SimpleModePage() {
             </button>
           </div>
 
-          <button className="w-[30px] h-[30px] rounded-full bg-[rgba(255,255,255,0.1)] flex items-center justify-center shrink-0">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2">
-              <circle cx="11" cy="11" r="8" />
-              <path d="m21 21-4.35-4.35" />
-            </svg>
-          </button>
           <select
             value={selectedLang}
             onChange={(e) => handleLanguageChange(e.target.value)}
@@ -2960,13 +2970,15 @@ export default function SimpleModePage() {
               </svg>
             )}
           </button>
-          <button className="w-[30px] h-[30px] rounded-full bg-[rgba(255,255,255,0.1)] flex items-center justify-center shrink-0">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="white">
-              <circle cx="5" cy="12" r="1.8" />
-              <circle cx="12" cy="12" r="1.8" />
-              <circle cx="19" cy="12" r="1.8" />
-            </svg>
-          </button>
+          {/* Account: guests get a way to log in, and come back here afterwards. */}
+          <Link
+            href={isAuthenticated ? '/account' : '/login?next=%2Fsimple'}
+            className="shrink-0 max-w-[120px] truncate bg-[rgba(255,255,255,0.12)] border border-[rgba(255,255,255,0.2)] rounded-[5px] py-1 px-2.5 text-[11px] font-bold text-white no-underline"
+          >
+            {isAuthenticated
+              ? (user?.full_name || user?.email || user?.mobile_number || 'Account')
+              : (LOGIN_LABEL[resolveUiLang(selectedLang)] ?? LOGIN_LABEL['en-IN'])}
+          </Link>
         </div>
 
         <div className="flex-1 min-h-0 overflow-y-scroll bg-[#EFEFEF] py-4 px-6 flex flex-col gap-2">
@@ -3205,8 +3217,7 @@ export default function SimpleModePage() {
                           className="flex-1 bg-[#1A6B3C] text-white rounded-[9px] py-2.5 text-[13px] font-bold border-none cursor-pointer"
                           onClick={() => {
                             const initialState: Record<string, DocCheckStatus> = {};
-                            const docs = documentData[msg.category!] || documentData.general;
-                            docs.forEach((d) => {
+                            docCheckDocs.forEach((d) => {
                               initialState[d.id] = 'unchecked';
                             });
                             setDocCheckState(initialState);
@@ -3241,7 +3252,8 @@ export default function SimpleModePage() {
               return (
                 <DocCheckCard
                   key={message.id}
-                  category={message.category}
+                  docs={docCheckDocs}
+                  schemeName={docCheckSchemeName}
                   docCheckState={docCheckState}
                   setDocCheckState={setDocCheckState}
                   findNearestCSC={findNearestCSC}

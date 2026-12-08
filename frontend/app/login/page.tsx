@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation"
 import Link from "next/link"
 import { useAuth } from "@/lib/auth-context"
 import { adminApi, setAdminToken } from "@/lib/admin-api"
+import { safeNextPath } from "@/lib/safe-url"
 import {
   AuthCard, CodeField, ErrorText, Field, Notice, PrimaryButton, Segmented, TextButton,
   contactLabel, errorMessage, parseContact,
@@ -73,7 +74,8 @@ function CitizenLogin() {
     setLoading(true)
     try {
       await verifyOtp({ ...contact, code })
-      router.push("/")
+      // /login?next=/full?... returns the user to the page that sent them here.
+      router.push(safeNextPath(new URLSearchParams(window.location.search).get("next")))
     } catch (err) {
       setError(errorMessage(err, "Invalid code. Try again."))
     } finally {

@@ -1,12 +1,13 @@
 'use client'
 
-import { useState, type ReactNode } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 import { FileEdit, Landmark, MapPinned, GraduationCap, Home, HeartPulse, Briefcase, Users, ScanLine, AlertTriangle } from 'lucide-react'
 import { S, g } from '@/lib/strings'
 import { DR, drt } from '@/lib/document-readiness/translations'
 import { documentLabel } from '@/lib/document-readiness/document-registry'
 import type { DocLang, RequiredDocumentRef, DocumentType } from '@/lib/document-readiness/types'
 import type { ProfileData } from '@/app/full/page'
+import { stateOptions } from '@/lib/profile-mapping'
 
 interface ApplicationPreparationFormProps {
   lang: DocLang
@@ -20,7 +21,10 @@ interface ApplicationPreparationFormProps {
   profileData: ProfileData
   onFieldChange: (field: keyof ProfileData, value: string) => void
   onBack: () => void
-  onSubmit: () => void
+  /** The button stays disabled until this settles, so a double-click cannot submit twice. */
+  onSubmit: () => void | Promise<void>
+  /** Shown above the buttons when saving failed; already in the user's language. */
+  submitError?: string | null
 }
 
 type FieldErrors = Partial<Record<keyof ProfileData, string>>
@@ -131,6 +135,7 @@ export function ApplicationPreparationForm({
   onFieldChange,
   onBack,
   onSubmit,
+  submitError,
 }: ApplicationPreparationFormProps) {
   const [step, setStep] = useState<FormStep>(1)
   const [errors, setErrors] = useState<FieldErrors>({})
@@ -153,11 +158,22 @@ export function ApplicationPreparationForm({
     setStep(1)
   }
 
-  const handleSubmit = () => {
+  const [submitting, setSubmitting] = useState(false)
+  const submittingRef = useRef(false)
+
+  const handleSubmit = async () => {
+    if (submittingRef.current) return
     const nextErrors = validateDomainFields(profileData, schemeCategory, lang)
     setErrors(nextErrors)
     if (Object.keys(nextErrors).length > 0) return
-    onSubmit()
+    submittingRef.current = true
+    setSubmitting(true)
+    try {
+      await onSubmit()
+    } finally {
+      submittingRef.current = false
+      setSubmitting(false)
+    }
   }
 
   const genderOptions = [
@@ -270,7 +286,7 @@ export function ApplicationPreparationForm({
               <FieldWrap label={g(S.full.labelName, lang)} required error={errors.fullName}>{text('fullName')}</FieldWrap>
               <FieldWrap label={g(S.full.labelAge, lang)} required error={errors.age}>{text('age', { type: 'number' })}</FieldWrap>
               <FieldWrap label={g(S.full.labelGender, lang)} required error={errors.gender}>{select('gender', genderOptions)}</FieldWrap>
-              <FieldWrap label={g(S.full.labelState, lang)} required error={errors.state}>{text('state')}</FieldWrap>
+              <FieldWrap label={g(S.full.labelState, lang)} required error={errors.state}>{select('state', stateOptions(lang))}</FieldWrap>
               <FieldWrap label={g(S.full.labelDistrict, lang)} required error={errors.district}>{text('district')}</FieldWrap>
               <FieldWrap label={g(S.full.labelMobile, lang)} required error={errors.mobileNumber}>
                 {text('mobileNumber', { type: 'tel', placeholder: '98XXXXXXXX' })}
@@ -468,10 +484,15 @@ export function ApplicationPreparationForm({
             </div>
           </div>
 
+          {submitError && (
+            <p role="alert" className="text-[12px] font-semibold text-[#DC2626] mb-3">{submitError}</p>
+          )}
+
           <div className="flex gap-3">
             <button
               type="button"
               onClick={handleBackToBasic}
+              disabled={submitting}
               className="flex-shrink-0 border-[1.5px] border-[#E7E0D8] text-[#57534E] font-bold text-[13px] rounded-[9px] px-5 hover:border-[#E8690B] hover:text-[#E8690B] transition-colors"
             >
               {g(S.full.backToBasicInfo, lang)}
@@ -479,10 +500,12 @@ export function ApplicationPreparationForm({
             <button
               type="button"
               onClick={handleSubmit}
-              className="flex-1 flex items-center justify-center gap-2 bg-[#E8690B] text-white font-bold text-[14px] rounded-[9px] py-3.5 hover:bg-[#D05B09] transition-colors"
+              disabled={submitting}
+              aria-busy={submitting}
+              className="flex-1 flex items-center justify-center gap-2 bg-[#E8690B] text-white font-bold text-[14px] rounded-[9px] py-3.5 hover:bg-[#D05B09] transition-colors disabled:opacity-60 disabled:cursor-wait"
             >
               <ScanLine size={17} aria-hidden="true" />
-              {g(S.full.checkDocumentReadinessBtn, lang)}
+              {submitting ? g(S.full.saving, lang) : g(S.full.checkDocumentReadinessBtn, lang)}
             </button>
           </div>
         </>
