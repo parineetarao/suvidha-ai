@@ -1,0 +1,56 @@
+﻿scheme_code,name,issue,current,suggested
+aith-atisis,"""Agricultural Income Tax Holiday"" under the ""Assam Tea Industries Special Incentives Scheme""",no topic at all,topics=[],
+amcsy,Dr. Ambedkar Medhavi Chattar Sansodhit Yojna,"description says ""students of Scheduled Castes, Backward Classes, Nomadic, DNTs, Semi-Noma"", but the spec has no such restriction",categories_any=[],"categories_any=[""SC"", ""OBC""]"
+bbmlsy,Bhagwan Birsa Munda Lakshya Siddhi Yojana,"description says ""provides financial assistance, in the form of a Scholarship"", a topic the spec lacks","topics=[""education"", ""cash_assistance""]","topics=[""scholarship""]"
+beds,Buffalo Entrepreneurship Development Scheme,"description says ""members of SHG who belong to General, SC, ST categories, SHG members, P"", but the spec has no such restriction",categories_any=[],"categories_any=[""SC"", ""ST""]"
+bsaktpd,Bihar Shatabdi Asangathit Karyakshetra Kamagaar Evan Shilpakar Samajik Suraksha Yojana: Total Permanent Disability,"name says ""Disability"", but the spec has no such restriction",flags_all=[],"flags_all=[""disabled""]"
+ddkfs,D. D. Kosambi Research Fellowship Scheme,"name says ""Fellowship"", but the spec is not limited to students",occupations_any=[],"occupations_any=[""student""]"
+dls-punjab,Direct Lending Scheme,"description says ""members of the Scheduled Castes and Handicapped People in the state of Punj"", but the spec has no such restriction",categories_any=[],"categories_any=[""SC""]"
+doctoral-fellowship,ICSSR Doctoral Fellowship,"name says ""Fellowship"", but the spec is not limited to students",occupations_any=[],"occupations_any=[""student""]"
+ebtsm,"Exhibition of Books on Tiatr, Its Song and Music",no topic at all,topics=[],
+famdpwog,Financial Assistance For The Marriage Of Daughters Of Poor Widows And Orphan Girls,"name says ""Daughters"", but the spec has no such restriction",gender=null,"gender=""female"""
+faspalscf,Financial Assistance Scheme for Purchase of Agricultural Land to Scheduled Caste Farmers,"name says ""Farmers"", which is not what the spec holds","occupations_any=[""agricultural_laborer""]","occupations_any=[""farmer""]"
+fatssfshsa,Financial Assistance to SC Students for Pursuing Higher Studies Abroad,"name says ""Students"", but the spec has no such restriction",occupations_any=[],"occupations_any=[""student""]"
+ggssnc-goa,Government of Goa State Scholarship to NDA Cadets,"name says ""Scholarship"", but the spec is not limited to students",occupations_any=[],"occupations_any=[""student""]"
+giftmrc,Government Institute for the Mentally Retarded - Tamil Nadu,"the spec requires student, but the scheme never mentions studying","occupations_any=[""student""]",
+hmp,Handicraft Mela Participation,no topic at all,topics=[],
+jsy1,Janani Suraksha Yojana (JSY),"text says ""The applicant must be a Scheduled Caste (SC)/Scheduled Tribe (ST) woman"", but the spec has no such restriction",categories_any=[],"categories_any=[""SC"", ""ST""]"
+kbyuk,Kishori Balika Yojana- Uttarakhand,"the spec requires student, but the scheme never mentions studying","occupations_any=[""student""]",
+lascscpt,Loan Assistance to Scheduled Castes Students for Commercial Pilot Training,"name says ""Students"", but the spec has no such restriction",occupations_any=[],"occupations_any=[""student""]"
+mabcstss,Maintenance Allowance To Backward Class Students Under Training In Sainik Schools,"name says ""Backward Class"", but the spec has no such restriction",categories_any=[],"categories_any=[""OBC""]"
+maddapp-i,Marriage Assistance To Daughters Of Differently Abled Parents (Parinayam-I),"name says ""Differently Abled"", but the spec has no such restriction",flags_all=[],"flags_all=[""disabled""]"
+manf,Maulana Azad National Fellowship For Minority Students,"name says ""Students"", but the spec has no such restriction",occupations_any=[],"occupations_any=[""student""]"
+manf,Maulana Azad National Fellowship For Minority Students,a fellowship tagged for school or ITI level,"levels=[""higher_secondary"", ""diploma_iti"", ""undergraduate"", ""postgraduate"", ""doctoral""]","levels=[""doctoral""]"
+mbocwwbdp,Mizoram Building and Other Construction Workers Welfare Board (MBOCWWB): Disability Pension,"name says ""Disability"", but the spec has no such restriction",flags_all=[],"flags_all=[""disabled""]"
+mfpffw,Monthly/Family Pension for Freedom Fighters and their Widows of Uttarakhand State,"name says ""Widows"", but the spec has no such restriction",flags_all=[],"flags_all=[""widow""]"
+mgpss,Mill Gate Price Subsidy Scheme,no topic at all,topics=[],
+mgs,Marriage Grant Scheme,"description says ""families of Other Backward Classes so that the economic condition of tha"", but the spec has no such restriction",categories_any=[],"categories_any=[""OBC""]"
+mkuy,Mukhya mantri Krishak Udyami Yojana,"name says ""Krishak"", but the spec has no such restriction",occupations_any=[],"occupations_any=[""farmer""]"
+nssfp,National Solar Science Fellowship Programme,"a student scheme without levels, while its text names some (perhaps only as a past exam)",levels=[],"levels=[""postgraduate"", ""doctoral""]"
+odsvm,One-day Seminar on Vedic Mathematics,no topic at all,topics=[],
+padv,Protection Against Domestic Violence,no topic at all,topics=[],
+pdos,Prabhuddha Overseas Scholarship,"description says ""students belonging to the SC/ST communities who wish to pursue their undergraduate, po"", but the spec has no such restriction",categories_any=[],"categories_any=[""SC"", ""ST""]"
+pdos,Prabhuddha Overseas Scholarship,"the spec has 21 as minimum age, the text only as an upper limit: ""Age Limit: The age limit to apply for this scheme is 21 years for undergraduate courses, and 35 years for postgraduate and doctoral programs""",age_min=21,
+pmatcs,Post Matric and Top Class Scholarship,name and spec give different education levels,"levels=[""undergraduate"", ""postgraduate""]","levels=[""higher_secondary"", ""diploma_iti"", ""undergraduate"", ""postgraduate"", ""doctoral""]"
+pmjdy,Pradhan Mantri Jan Dhan Yojana,no topic at all,topics=[],
+pm-uspycsiss,Pradhan Mantri Uchchatar Shiksha Protsahan Yojana: Central Sector Interest Subsidy Scheme,"a student scheme without levels, while its text names some (perhaps only as a past exam)",levels=[],"levels=[""undergraduate"", ""postgraduate""]"
+pm-vikas,Pradhan Mantri Virasat ka Samvardhan,"description says ""Women from minority communities are empowered through leadership and en"", but the spec has no such restriction",categories_any=[],"categories_any=[""Minority""]"
+pmvs,Pradhan Mantri Vidyalaxmi (PM-Vidyalaxmi) Scheme,"a student scheme without levels, while its text names some (perhaps only as a past exam)",levels=[],"levels=[""undergraduate"", ""postgraduate""]"
+ppmbocwwb,Pension Plan (MBOCWWB),the spec allows only age 60,age_max=60,
+rtfwesw-sw,Reimbursement of Tuition Fees to the Wards of Ex-Servicemen/Widows (Sainik Welfare),"name says ""Widows"", but the spec has no such restriction",flags_all=[],"flags_all=[""widow""]"
+scbdaep,Scheme for Celebration of Birth/death Anniversary of Eminent Personalities,no topic at all,topics=[],
+sgpd,Surgical Grant For The Prevention Of Disability,"name says ""Disability"", but the spec has no such restriction",flags_all=[],"flags_all=[""disabled""]"
+shreyas,Scholarships for Higher Education for Young Achievers Scheme (SHREYAS)  (OBC & Others),"description says ""providing interest subsidies on educational loans"", a topic the spec lacks","topics=[""scholarship""]","topics=[""loan""]"
+slesvkspy,Suraksha Laghu Evan Simant Vriddhajan Krishak Samman Pension Yojana,"name says ""Vriddhajan"", but the spec has no minimum age of 55 or more; ages in the text: [55, 58, 60]",age_min=null,
+spasseogfac,Scheme To Provide Assistance To Students Seeking Education Outside Goa In Any Field Of Art And Culture,"text says ""The applicant must be the only student per family applying under this scheme per financial year"", but the spec has no such restriction",occupations_any=[],"occupations_any=[""student""]"
+spy,Sarvajan Pension Yojana,"text says ""elderly"", but the spec has no minimum age of 55 or more",age_min=null,age_min=60
+sseces,Scholarship for Children of Ex-Servicemen for Vocational and Technical Education,"name says ""Scholarship"", but the spec is not limited to students",occupations_any=[],"occupations_any=[""student""]"
+stgca,ST Girl Child Literacy Incentive Amount - Class 11th,"name says ""ST"", which is not what the spec holds","categories_any=[""SC""]","categories_any=[""ST""]"
+tby,Tirth Barat Yojana,"text says ""senior citizen"", but the spec has no minimum age of 55 or more",age_min=null,age_min=60
+tby,Tirth Barat Yojana,no topic at all,topics=[],
+tes,Testing Equipment Scheme,no topic at all,topics=[],
+tfapps,Technology Fellowship and Patent Promotion Scheme,no topic at all,topics=[],"topics=[""scholarship""]"
+tgga,Travel Grants To Goan Authors,no topic at all,topics=[],
+tgspces,The Goa State Photo Contest And Exhibition Scheme,no topic at all,topics=[],
+uky,Usha Kiran Yojana,no topic at all,topics=[],
+vcf-sc,Venture Capital Fund for Scheduled Castes,"name says ""Scheduled Castes"", but the spec has no such restriction",categories_any=[],"categories_any=[""SC""]"

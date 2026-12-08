@@ -4,6 +4,7 @@ Adds tags (what the scheme gives and which special groups it is restricted to) t
   python -m scripts.tag_schemes --redo          # everything, replacing topics, levels and fields too
   python -m scripts.tag_schemes --recheck       # ask again where the text names a group but none was tagged
   python -m scripts.tag_schemes --codes ksy     # only these schemes
+  python -m scripts.tag_schemes --fill --codes ksy    # the same, but only fill empty tags, never replace one
   python -m scripts.tag_schemes --show mmlby post-st
 """
 import argparse
@@ -65,10 +66,13 @@ def is_current(spec):
     return (spec.get("tags_v") or 0) >= TAGS_VERSION
 
 
-def merge_tags(spec, raw, redo=False, fix=None):
-    """The spec with validated tags and the reviewed corrections (fix) on top. Topics, levels and fields from an earlier version are kept unless redo."""
+def merge_tags(spec, raw, redo=False, fix=None, fill=False):
+    """The spec with validated tags and the reviewed corrections (fix) on top. Topics, levels and fields from an earlier
+    version are kept unless redo. With fill, every tag that has a value is kept."""
     tags = clean_tags(raw)
-    if spec.get("tags_v") and not redo:
+    if fill:
+        tags = {k: spec.get(k) or v for k, v in tags.items()}
+    elif spec.get("tags_v") and not redo:
         tags.update({k: spec[k] for k in ("topics", "levels", "fields") if k in spec})
     return {**spec, **tags, **(fix or {}), "tags_v": TAGS_VERSION}
 
@@ -110,7 +114,7 @@ def ask(chunk, hint=False, attempts=6, wait=15.0, sleep=time.sleep):
     raise LLMError(f"gave up after {attempts} attempts: {problem}")
 
 
-def run(limit, batch, sleep, redo=False, recheck=False, codes=()):
+def run(limit, batch, sleep, redo=False, recheck=False, codes=(), fill=False):
     """Commits after every batch, so a stopped run continues where it ended."""
     db = SessionLocal()
     try:
@@ -152,7 +156,7 @@ def run(limit, batch, sleep, redo=False, recheck=False, codes=()):
                 if not isinstance(raw, dict):
                     failed += 1
                     continue
-                store(s, merge_tags(s.eligibility_rules["match_spec"], raw, redo, FIXES.get(s.scheme_code)))
+                store(s, merge_tags(s.eligibility_rules["match_spec"], raw, redo, FIXES.get(s.scheme_code), fill))
                 done += 1
             db.commit()
             logger.info("progress: %d tagged, %d failed, of %d", done, failed, len(todo))
@@ -182,6 +186,9 @@ if __name__ == "__main__":
     ap.add_argument("--redo", action="store_true")
     ap.add_argument("--recheck", action="store_true")
     ap.add_argument("--codes", nargs="+", default=())
+    ap.add_argument("--fill", action="store_true")
     ap.add_argument("--show", nargs="+")
     a = ap.parse_args()
-    show(a.show) if a.show else run(a.limit, a.batch, a.sleep, a.redo, a.recheck, a.codes)
+    if a.fill and a.redo:
+        ap.error("--fill keeps existing tags and --redo replaces them: choose one")
+    show(a.show) if a.show else run(a.limit, a.batch, a.sleep, a.redo, a.recheck, a.codes, a.fill)

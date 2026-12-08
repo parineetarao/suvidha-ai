@@ -45,4 +45,13 @@ FIXES = {
     "psgs-deg": {"states": []},
     "pm_ujjwala": {"topics": []},                              # cooking gas, tagged housing; the need "lpg" stays
     "pm-svanidhi": {"occupations_any": ["self_employed"]},     # street vendors; the spec named nobody
+
+    # ---- wrong answers when the schemes flagged by scripts/audit_specs.py were tagged again (task 5) ----
+    "nssfp": {"fields": []},                                   # solar sciences as well as engineering
+    "pmbjp": {"fields": []},                                   # may employ a pharmacist instead of being one
+    "scpsuk": {"levels": ["secondary", "higher_secondary", "undergraduate", "postgraduate"]},    # no PhD students
+    # money for a daughter's or wife's event, but the father or husband can be the applicant
+    "maddapp-i": {"target_gender": None},
+    "mgs-tbocwwb": {"target_gender": None},
+    "mbs-t": {"target_gender": None},
 }
