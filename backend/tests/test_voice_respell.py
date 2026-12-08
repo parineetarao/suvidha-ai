@@ -79,3 +79,13 @@ def test_english_transcript_slips():
     assert parse_profile("I am a 30-year-old woman from Gujarat and I belong to a scheduled cast.", "en")["caste"] == "SC"
     parsed = parse_profile("My family has a BPL card, we live in Karnataka and our yearly income is Rs. 50,000.", "en")
     assert (parsed["annual_income"], parsed["age"]) == (50000, None)
+
+
+@pytest.mark.parametrize("language, sentence", [
+    ("mr", SENTENCES["mr"][9]),
+    ("gu", SENTENCES["gu"][9]),
+    ("mr", "मी तामिलनाडूची 40 वर्षनची महिला आहे, मी शिवन काम करते और मी अनुसुचित जमातीची आहे."),   # as the speech model wrote it
+    ("gu", "હું દરજી છું"),
+])
+def test_tailor_in_marathi_and_gujarati(language, sentence):
+    assert parse_profile(sentence, language)["occupations"] == ["tailor"]
