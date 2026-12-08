@@ -1,0 +1,97 @@
+{
+  "portal_name": "Jan-Dhan Se Jan Suraksha - FORMS FOR ATAL PENSION YOJANA",
+  "portal_url": "https://jansuraksha.gov.in/Forms-APY.aspx",
+  "verified_on": "2026-12-08",
+  "sources": [
+    "https://jansuraksha.gov.in/Forms-APY.aspx",
+    "https://jansuraksha.gov.in/JS/ENGLISH/FORMS-APY.js",
+    "https://jansuraksha.gov.in/Files/APY/ENGLISH/ApplicationForm.pdf"
+  ],
+  "steps": [
+    "Download the 'ATAL PENSION YOJANA (APY) - SUBSCRIBER REGISTRATION FORM' from the Jan Suraksha forms page (available in several languages).",
+    "Fill the form in English and BLOCK letters; fields marked * are mandatory.",
+    "Section 1: bank details. Section 2: personal details, spouse and nominee details. Section 3: tick the pension amount (1000 / 2000 / 3000 / 4000 / 5000).",
+    "Sign or give a thumb impression under 'Declaration & Authorization by all subscribers', with date and place. This authorises the bank to debit the account until age 60.",
+    "Submit the form at the nearest bank branch or to a Bank Mitra. The bank fills the monthly contribution amount and returns the acknowledgement slip."
+  ],
+  "fields": [
+    {
+      "official_label": "Bank A/c Number*",
+      "maps_to": "account_number"
+    },
+    {
+      "official_label": "Bank Name*",
+      "maps_to": "bank_name"
+    },
+    {
+      "official_label": "Bank Branch*",
+      "maps_to": "branch"
+    },
+    {
+      "official_label": "Name of Applicant",
+      "maps_to": null
+    },
+    {
+      "official_label": "Full Name",
+      "maps_to": "full_name"
+    },
+    {
+      "official_label": "Date of Birth*",
+      "maps_to": "date_of_birth"
+    },
+    {
+      "official_label": "Age",
+      "maps_to": "age"
+    },
+    {
+      "official_label": "Mobile No",
+      "maps_to": "mobile"
+    },
+    {
+      "official_label": "Email ID",
+      "maps_to": null
+    },
+    {
+      "official_label": "Aadhaar",
+      "maps_to": "aadhaar_number"
+    },
+    {
+      "official_label": "Married",
+      "maps_to": "marital_status"
+    },
+    {
+      "official_label": "Name of Spouse",
+      "maps_to": "father_or_spouse_name"
+    },
+    {
+      "official_label": "Nominee's Name*",
+      "maps_to": null
+    },
+    {
+      "official_label": "Nominee's relationship with the subscriber",
+      "maps_to": null
+    },
+    {
+      "official_label": "Guardian's Name*",
+      "maps_to": null
+    },
+    {
+      "official_label": "Whether beneficiary of other statutory social security schemes",
+      "maps_to": null
+    },
+    {
+      "official_label": "Whether Income Tax Payer",
+      "maps_to": null
+    },
+    {
+      "official_label": "Pension Amount (Please tick(√)) *",
+      "maps_to": null
+    },
+    {
+      "official_label": "Signature/Thumb Impression* of Subscriber",
+      "maps_to": null
+    }
+  ],
+  "upload_specs": [],
+  "notes": "Fields were read from the scanned English PDF form (an image, so labels were read by eye; please spot-check spelling). This is a paper form given to a bank, not an online form, so there are no upload rules. 'Name of Applicant' is a tick box for Shri / Smt. / Kumari. 'Aadhaar' appears three times on the form (applicant, spouse, nominee); it is listed once. 'Date of Birth*' also appears a second time under 'Additional Details in case nominee is a Minor', next to 'Guardian's Name*'. 'Contribution Amount (Monthly)' is filled by the bank. The link to the PDF is added to the page by the site's script file FORMS-APY.js. The 'Department of Post' version of the form and the other language versions were not opened. The submit-at-bank instruction is printed in Hindi at the foot of the form."
+}

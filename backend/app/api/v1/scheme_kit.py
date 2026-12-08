@@ -7,9 +7,10 @@ Endpoints behind Full Mode's detail panel and the application-preparation flow.
 """
 import logging
 import re
+from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
 import app.db.base  # noqa: F401  (import before the model; avoids the circular import)
@@ -196,32 +197,8 @@ def scheme_full(code: str, lang: str = Query("en"), db: Session = Depends(get_db
 
 @router.get("/{code}/apply-kit")
 def apply_kit(code: str, lang: str = Query("en"), db: Session = Depends(get_db)):
-    lang = _lang(lang)
-    s = _get_scheme(db, code)
-    if lang != "en":
-        ensure_translated(db, [s], lang)
-    kit = _kit_english(s)
-    used = sorted({f["group"] for f in kit["fields"]})
-    texts = ([d["label"] for d in kit["documents"]] + [f["label"] for f in kit["fields"]]
-             + [o["label"] for f in kit["fields"] for o in f["options"]]
-             + [x["label"] for x in kit["declarations"]] + kit["steps"] + [_GROUPS_EN[g] for g in used])
-    out = iter(translate_texts(texts, lang))
-    for d in kit["documents"]:
-        d["label_en"], d["label"] = d["label"], next(out)
-    for f in kit["fields"]:
-        f["label_en"], f["label"] = f["label"], next(out)
-    for f in kit["fields"]:
-        for o in f["options"]:
-            o["label"] = next(out)
-    for x in kit["declarations"]:
-        x["label_en"], x["label"] = x["label"], next(out)
-    steps = [next(out) for _ in kit["steps"]]
-    groups = {g: next(out) for g in used}
-    return {"scheme_code": s.scheme_code, "name": _pick(s, lang, "name"), "language": lang,
-            "needs": kit["needs"], "documents": kit["documents"], "fields": kit["fields"],
-            "declarations": kit["declarations"], "steps": steps, "groups": groups,
-            "warning": _pick(s, lang, "warning"),
-            "application_url": s.application_url, "source_url": s.source_url}
+    from app.services import apply_kit as kit_service      # kit v2: see that module
+    return kit_service.kit_response(db, _get_scheme(db, code), _lang(lang))
 
 
 def _tri(v):
@@ -261,70 +238,21 @@ def _matcher_profile(p):
 
 
 class ReadinessIn(BaseModel):
-    profile: dict = Field(default_factory=dict)        # common profile: age, gender, state, annual_income, category, ...
-    answers: dict = Field(default_factory=dict)        # answers to the scheme's extra fields, by field key
-    confirmations: dict = Field(default_factory=dict)  # declaration key -> true/false
-    documents: dict = Field(default_factory=dict)      # document key -> 0..100 score from the OCR check
-    language: str = "en"
+    """Only what the score needs. Names, numbers of documents and form answers are never part of it."""
+    model_config = ConfigDict(extra="forbid")
+    profile: dict[str, object] = Field(default_factory=dict, max_length=12)     # only keys in the kit's `needs`
+    # document key -> 0..100 from the local check. Strict: a number typed as text (an ID, say) is refused
+    documents: dict[str, Annotated[float, Field(ge=0, le=100, strict=True)]] = Field(default_factory=dict, max_length=60)
+    answered: list[str] = Field(default_factory=list, max_length=60)            # keys of the scheme questions answered
+    confirmations: dict[str, bool] = Field(default_factory=dict, max_length=20)  # declaration key -> ticked
+    language: str = Field("en", max_length=12)
 
 
 @router.post("/{code}/readiness")
 def readiness(code: str, body: ReadinessIn, db: Session = Depends(get_db)):
-    lang = _lang(body.language)
-    s = _get_scheme(db, code)
-    kit = _kit_english(s)
-    spec = _spec(s)
-    prof = normalize_profile(_matcher_profile(body.profile))
-    ev = evaluate(spec, prof, scheme_state_scope(s)) if spec else dict(_BLANK_EV)
-    unknown = [u for u in dict.fromkeys(ev["core_unknown"] + ev["sec_unknown"])
-               if u not in ev.get("group_labels", ())]      # no profile field for these; the declarations ask
-
-    scores = {}
-    for d in kit["documents"]:
-        n = _num(body.documents.get(d["key"]))
-        scores[d["key"]] = max(0.0, min(100.0, n)) if n is not None else 0.0
-    docs_avg = (sum(scores.values()) / len(scores) / 100.0) if scores else 1.0
-    missing_fields = [f for f in kit["fields"] if body.answers.get(f["key"]) in (None, "")]
-    unticked = [x for x in kit["declarations"] if not body.confirmations.get(x["key"])]
-    total = len(kit["fields"]) + len(kit["declarations"])
-    details_share = ((total - len(missing_fields) - len(unticked)) / total) if total else 1.0
-
-    if ev["excluded"]:
-        factor, status = 0.0, "not_eligible"
-    elif unknown:
-        factor, status = 0.6, "check_eligibility"
-    else:
-        factor = 1.0
-        status = "likely_match" if (spec and not unticked) else "check_eligibility"
-    score = round(50 * docs_avg + 30 * factor + 20 * details_share)
-    if ev["excluded"]:
-        score = min(score, 30)
-    level = "not_eligible" if ev["excluded"] else ("ready" if score >= 80 else ("almost" if score >= 50 else "not_ready"))
-
-    blockers = [f"You may not be eligible: {v}" for v in ev["violations"]]
-    blockers += [f"Add your {u} (needed to check eligibility)" for u in unknown]
-    for d in kit["documents"]:
-        sc = scores[d["key"]]
-        if sc <= 0:
-            blockers.append(f"Upload and verify: {d['label']}")
-        elif sc < 60:
-            blockers.append(f"Re-scan more clearly: {d['label']}")
-    blockers += [f"Fill in: {f['label']}" for f in missing_fields]
-    blockers += [f"Confirm: {x['label']}" for x in unticked]
-
-    out = iter(translate_texts(blockers + kit["steps"], lang))
-    blockers_t = [next(out) for _ in blockers]
-    steps_t = [next(out) for _ in kit["steps"]]
-    return {
-        "score": score, "level": level, "status": status,
-        "breakdown": {"documents": round(docs_avg * 100), "eligibility": round(factor * 100),
-                      "details": round(details_share * 100)},
-        "eligibility": {"matched": ev["matched"], "unknown": unknown, "violations": ev["violations"]},
-        "blockers": blockers_t,
-        "guidelines": {"steps": steps_t, "warning": _pick(s, lang, "warning"),
-                       "rejection_risks": s.rejection_risks or [],
-                       "application_url": s.application_url, "source_url": s.source_url},
-    }
+    """Stateless: nothing from the body is stored or logged."""
+    from app.services import apply_kit as kit_service
+    return kit_service.readiness_response(_get_scheme(db, code), body, _lang(body.language))
 
 
 class UnderstandIn(BaseModel):

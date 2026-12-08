@@ -1,7 +1,7 @@
 """
 app/schemas/csc.py
 
-Response shape for GET /api/v1/csc/nearby. Owned by: Member 3 —
+Response shape for GET /api/v1/csc/nearby and /csc/in-area. Owned by: Member 3 —
 Infrastructure (CSC locator).
 """
 
@@ -16,4 +16,4 @@ class CSCOut(BaseModel):
     address: str
     latitude: float
     longitude: float
-    distance_km: float
+    distance_km: float | None = None     # None when the search was by place name, not by location

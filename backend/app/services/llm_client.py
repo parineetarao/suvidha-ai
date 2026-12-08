@@ -79,7 +79,7 @@ def _ask(name, url, key, model, prompt, timeout):
         logger.warning("%s request failed: %s", name, type(exc).__name__)
         return 0, None, 0.0
     if r.status_code != 200:
-        logger.warning("%s returned %s: %s", name, r.status_code, r.text[:200])
+        logger.warning("%s returned %s", name, r.status_code)      # not the body: it can quote the prompt
         wait = r.headers.get("retry-after", "")
         return r.status_code, None, float(wait) if wait.replace(".", "", 1).isdigit() else 0.0
     try:

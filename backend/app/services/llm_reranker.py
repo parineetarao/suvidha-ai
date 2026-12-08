@@ -154,8 +154,7 @@ def rerank_schemes(user_profile, candidates, response_language="en", query=""):
         if item is None:
             continue
         seen.add(code)
-        logger.info("  %s -> %s | %s | missing=%s", code, item["status"], item["reason"][:120],
-                    item["missing_information"])
+        logger.info("  %s -> %s", code, item["status"])      # not the reason: it describes the person
         if item["status"] == "likely_match":
             likely.append(item)
         elif item["status"] == "check_eligibility":

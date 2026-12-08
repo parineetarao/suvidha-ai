@@ -48,3 +48,17 @@ def nearest_cscs(db: Session, lat: float, lng: float, radius_km: float = 25.0, l
 
     results.sort(key=lambda r: r["distance_km"])
     return results[:limit]
+
+
+def cscs_in_area(db: Session, state: str, district: str = "", limit: int = 20) -> list[dict]:
+    """Active CSCs whose address names the district and the state. For people who do not want to share
+    their location: nothing about where they are is needed, only the place they pick."""
+    def like(text: str) -> str:
+        return "%" + text.strip().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+
+    query = db.query(CSC).filter(CSC.is_active.is_(True), CSC.address.ilike(like(state), escape="\\"))
+    if district.strip():
+        query = query.filter(CSC.address.ilike(like(district), escape="\\"))
+    return [{"id": c.id, "name": c.name, "address": c.address, "latitude": float(c.latitude),
+             "longitude": float(c.longitude), "distance_km": None}
+            for c in query.order_by(CSC.name).limit(limit).all()]

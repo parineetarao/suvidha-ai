@@ -1,0 +1,158 @@
+{
+  "portal_name": "MUDRA - PMMY Kit",
+  "portal_url": "https://www.mudra.org.in/Home/PMMYBankersKit",
+  "verified_on": "2026-12-08",
+  "sources": [
+    "https://www.mudra.org.in/",
+    "https://www.mudra.org.in/Home/PMMYBankersKit",
+    "https://www.mudra.org.in/Default/DownloadFile/Application_Form_for_Shishu.pdf",
+    "https://www.mudra.org.in/Default/DownloadFile/Check_list_for_Shishu_application.jpg"
+  ],
+  "steps": [
+    "MUDRA does not lend directly; Mudra loans under PMMY are availed from a nearby branch of a bank, NBFC or MFI. The site says borrowers can also file an online application on the Udyamimitra portal (www.udyamimitra.in).",
+    "From the 'PMMY Kit' page download 'Application Form for Shishu' (loans upto Rs. 50,000/-) or 'Common Loan Application form for Kishor, Tarun'.",
+    "Fill the form: bank and branch, loan amount and purpose, applicant details, KYC documents, business details, social category, loan amount required, details of existing accounts.",
+    "Affix a photo (signature across photo), and sign or give a thumb impression under the Declaration with date and place.",
+    "Attach the documents on the 'CHECK LIST' and submit to the bank branch; the bank returns the acknowledgement slip."
+  ],
+  "fields": [
+    {
+      "official_label": "Name of Bank & Branch from where Loan is required",
+      "maps_to": null
+    },
+    {
+      "official_label": "I hereby apply for Cash Credit / Over draft / Term Loan of Rs.",
+      "maps_to": "loan_amount_needed"
+    },
+    {
+      "official_label": "Name of Applicant(s)",
+      "maps_to": "full_name"
+    },
+    {
+      "official_label": "Father’s/Husband’s Name",
+      "maps_to": "father_or_spouse_name"
+    },
+    {
+      "official_label": "Constitution",
+      "maps_to": null
+    },
+    {
+      "official_label": "Residential Address",
+      "maps_to": "address"
+    },
+    {
+      "official_label": "Business Address",
+      "maps_to": null
+    },
+    {
+      "official_label": "Data of Birth",
+      "maps_to": "date_of_birth"
+    },
+    {
+      "official_label": "Sex",
+      "maps_to": "gender"
+    },
+    {
+      "official_label": "Education Qualification",
+      "maps_to": "highest_education"
+    },
+    {
+      "official_label": "KYC Documents",
+      "maps_to": null
+    },
+    {
+      "official_label": "Aadhar No.",
+      "maps_to": "aadhaar_number"
+    },
+    {
+      "official_label": "ID Proof",
+      "maps_to": null
+    },
+    {
+      "official_label": "Address Proof",
+      "maps_to": null
+    },
+    {
+      "official_label": "Telephone no.",
+      "maps_to": null
+    },
+    {
+      "official_label": "Mobile No",
+      "maps_to": "mobile"
+    },
+    {
+      "official_label": "Email",
+      "maps_to": null
+    },
+    {
+      "official_label": "Line of Business Activity(Purpose)",
+      "maps_to": "business_type"
+    },
+    {
+      "official_label": "Annual Sales IRE. in lakh",
+      "maps_to": null
+    },
+    {
+      "official_label": "Experience",
+      "maps_to": "experience_years"
+    },
+    {
+      "official_label": "Social Category",
+      "maps_to": "category"
+    },
+    {
+      "official_label": "Minority",
+      "maps_to": null
+    },
+    {
+      "official_label": "Loan Amount Required",
+      "maps_to": "loan_amount_needed"
+    },
+    {
+      "official_label": "Detail of Existing Accounts If any",
+      "maps_to": null
+    },
+    {
+      "official_label": "If Loan A/c, amount of Ioan taken",
+      "maps_to": "has_existing_loans"
+    }
+  ],
+  "upload_specs": [
+    {
+      "document": "Proof of identity - Self attested copy of Voter's ID card/Driving Licence/PAN Card/Aadhaar Card/Passport/Photo IDs issued by Govt. authority etc.",
+      "format": null,
+      "max_size": null
+    },
+    {
+      "document": "Proof of Residence - Recent telephone bill / electricity bill / property tax receipt (not older than 2 months) / Voter's ID card / Aadhaar Card / Passport of Individual / Proprietor/Partners/Bank passbook or latest account statement duly attested by Bank officials/Domicile certificate/certificate issued by Govt. authority/Local panchayat/Municipality etc.",
+      "format": null,
+      "max_size": null
+    },
+    {
+      "document": "Applicant's Recent Photograph (2 copies) not older than 6 months.",
+      "format": null,
+      "max_size": null
+    },
+    {
+      "document": "Quotation of Machinery/other items to be purchased",
+      "format": null,
+      "max_size": null
+    },
+    {
+      "document": "Name of supplier / details of machinery / price of machinery and/or items to be purchased.",
+      "format": null,
+      "max_size": null
+    },
+    {
+      "document": "Proof of Identity/Address of the Business Enterprise -Copies of relevant licenses/registration certificates/other documents pertaining to the ownership, identity and address of business unit, if any",
+      "format": null,
+      "max_size": null
+    },
+    {
+      "document": "Proof of category like SC/ST/OBC/Minority etc.",
+      "format": null,
+      "max_size": null
+    }
+  ],
+  "notes": "Covers the SHISHU paper form only (loans upto Rs. 50,000/-). Labels are copied as printed, including the form's own misprints ('Data of Birth', 'Annual Sales IRE. in lakh', 'Ioan'). 'Constitution' options: Individual / Joint / Proprietory / Partnership / Other. 'KYC Documents' has columns Voter ID No., Aadhar No., License NO, Any others. 'Line of Business Activity(Purpose)' and 'Annual Sales' each have an existing and a proposed line. Skill boxes: Skill Certified (1) / Self Skilled (2) / Unskilled (3). The items under upload_specs are NOT online uploads: they are the paper documents on the official 'CHECK LIST: (Document(s) to be submitted along with the application)' image for the Shishu category, so no file type or size applies. The 'Common Loan Application form for Kishor, Tarun' PDF on the same page was downloaded but its fields were not transcribed. The online forms on udyamimitra.in and jansamarth.in were not opened."
+}

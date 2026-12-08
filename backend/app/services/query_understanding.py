@@ -5,16 +5,21 @@ Turns a free-text query in any supported language into a structured profile, so 
 the person's circumstances and a professor does not get student schemes.
 
 1. The LLM reads the query. Its answer is kept in profile_cache.json, so a repeated query spends no quota.
+   The file never holds what the person typed: an entry is found by a hash of the query, and is dropped after
+   PROFILE_CACHE_TTL_SECONDS (one day unless set).
 2. rule_profile.merge corrects it with the words of the query. This happens on every read and is never stored.
 3. If the LLM is switched off (LLM_DISABLED=1), fails or is over quota, rule_profile.extract does the whole job.
    Nothing is stored then, so the next search asks the LLM again.
 
 profile["source"] says which one it was: "llm" or "rules".
 """
+import hashlib
 import json
 import logging
 import os
+import re
 import threading
+import time
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -161,37 +166,83 @@ _PCACHE = None
 _LOCK = threading.Lock()
 
 
+def _ttl():
+    try:
+        return max(0, int(os.environ.get("PROFILE_CACHE_TTL_SECONDS", "86400")))
+    except ValueError:
+        return 86400
+
+
+_HASHED_KEY = re.compile(r"v\d+\|[0-9a-f]{64}")
+_AT = "_at"                                  # when the entry was stored (seconds since 1970), kept inside it
+
+
+def _fresh(entry):
+    return isinstance(entry, dict) and time.time() - entry.get(_AT, 0) < _ttl()
+
+
+def _write(cache):
+    tmp = _CACHE_FILE.with_suffix(f".{os.getpid()}.tmp")
+    try:                                     # replaced in one step: a crash must not leave half a file
+        tmp.write_text(json.dumps(cache, ensure_ascii=False), encoding="utf-8")
+        os.replace(tmp, _CACHE_FILE)
+    except OSError as exc:
+        logger.warning("could not save the profile cache: %s", exc)
+
+
 def _load_cache():
     global _PCACHE
     if _PCACHE is None:
         try:
-            _PCACHE = json.loads(_CACHE_FILE.read_text(encoding="utf-8"))
+            stored = json.loads(_CACHE_FILE.read_text(encoding="utf-8"))
         except (OSError, ValueError):
-            _PCACHE = {}
+            stored = {}
+        _PCACHE, changed = {}, False
+        for key, entry in stored.items():
+            if not isinstance(entry, dict):
+                changed = True
+                continue
+            if not _HASHED_KEY.fullmatch(key):
+                # written before the keys were hashed: the key is "v3|" and the query text. Keep the answer
+                # (it cost quota), lose the text.
+                version, _, text = key.partition("|")
+                key = f"{version}|" + hashlib.sha256(text.encode("utf-8")).hexdigest()
+                entry, changed = {**entry, _AT: int(time.time())}, True
+            if _fresh(entry):
+                _PCACHE[key] = entry
+            else:
+                changed = True
+        if changed:
+            _write(_PCACHE)
     return _PCACHE
 
 
 def _cache_key(query):
-    # versioned: a profile extracted with an older prompt or vocabulary lacks the newer fields
-    return f"v{PROFILE_VERSION}|" + " ".join((query or "").lower().split())
+    # versioned: a profile extracted with an older prompt or vocabulary lacks the newer fields.
+    # A hash, so that the file does not hold what people typed.
+    text = " ".join((query or "").lower().split())
+    return f"v{PROFILE_VERSION}|" + hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def cached_profile(query):
+    """The stored LLM answer for this query, or None if there is none or it is too old."""
+    with _LOCK:
+        entry = _load_cache().get(_cache_key(query))
+    return {k: v for k, v in entry.items() if k != _AT} if _fresh(entry) else None
 
 
 def has_cached_profile(query):
     """False after a search means the LLM failed and the rules were used alone."""
-    with _LOCK:
-        return _cache_key(query) in _load_cache()
+    return cached_profile(query) is not None
 
 
 def _store(key, profile):
     with _LOCK:
         cache = _load_cache()
-        cache[key] = profile
-        tmp = _CACHE_FILE.with_suffix(f".{os.getpid()}.tmp")
-        try:                                 # replaced in one step: a crash must not leave half a file
-            tmp.write_text(json.dumps(cache, ensure_ascii=False), encoding="utf-8")
-            os.replace(tmp, _CACHE_FILE)
-        except OSError as exc:
-            logger.warning("could not save the profile cache: %s", exc)
+        for old in [k for k, v in cache.items() if not _fresh(v)]:
+            del cache[old]
+        cache[key] = {**profile, _AT: int(time.time())}
+        _write(cache)
 
 
 def extract_profile_from_query(query):
@@ -199,8 +250,7 @@ def extract_profile_from_query(query):
     if not rule_profile.request_text(query) or llm_client.disabled():
         return {**rule_profile.extract(query), "source": "rules"}      # a bare greeting or number is not worth a call
     key = _cache_key(query)
-    with _LOCK:
-        profile = _load_cache().get(key)
+    profile = cached_profile(query)
     if profile is None:
         try:
             profile = _ask_llm(query)

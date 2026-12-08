@@ -1,0 +1,910 @@
+{
+ "app.principle": {
+  "source": "890d61e587343a36",
+  "text": "ਅਸੀਂ ਤਿਆਰੀ ਕਰਨ ਵਿੱਚ ਤੁਹਾਡੀ ਮਦਦ ਕਰਦੇ ਹਾਂ। ਤੁਸੀਂ ਖੁਦ ਅਧਿਕਾਰਤ ਪੋਰਟਲ 'ਤੇ ਜਾਂ ਕਿਸੇ ਸੀ.ਐੱਸ.ਸੀ. (CSC) ਰਾਹੀਂ ਅਰਜ਼ੀ ਦਿੰਦੇ ਹੋ। ਸੁਵਿਧਾ ਏ.ਆਈ. (Suvidha AI) ਕਦੇ ਵੀ ਕੋਈ ਅਰਜ਼ੀ ਜਮ੍ਹਾਂ ਨਹੀਂ ਕਰਵਾਉਂਦਾ।"
+ },
+ "app.title": {
+  "source": "5477ffdfbe732cb1",
+  "text": "ਅਰਜ਼ੀ ਦੀ ਤਿਆਰੀ"
+ },
+ "clear.body": {
+  "source": "a967227be36541c3",
+  "text": "ਇਹ ਇਸ ਟੈਬ ਵਿੱਚ ਤਿਆਰ ਕੀਤੀ ਗਈ ਹਰ ਸਕੀਮ ਲਈ ਤੁਹਾਡੇ ਵੇਰਵੇ, ਤੁਹਾਡੇ ਜਵਾਬ ਅਤੇ ਦਸਤਾਵੇਜ਼ ਦੇ ਨਤੀਜਿਆਂ ਨੂੰ ਇਸ ਡਿਵਾਈਸ ਤੋਂ ਹਟਾ ਦਿੰਦਾ ਹੈ। ਇਸ ਨੂੰ ਵਾਪਸ ਨਹੀਂ ਲਿਆਂਦਾ ਜਾ ਸਕਦਾ।"
+ },
+ "clear.cancel": {
+  "source": "891e641daf26cb35",
+  "text": "ਮੇਰਾ ਡਾਟਾ ਰੱਖੋ"
+ },
+ "clear.title": {
+  "source": "e57dc36d33bead63",
+  "text": "ਕੀ ਤੁਸੀਂ ਆਪਣਾ ਦਰਜ ਕੀਤਾ ਸਭ ਕੁਝ ਸਾਫ਼ ਕਰਨਾ ਚਾਹੁੰਦੇ ਹੋ?"
+ },
+ "clear.tracker_too": {
+  "source": "0a5d467e5612b852",
+  "text": "ਇਸ ਡਿਵਾਈਸ 'ਤੇ ਸੁਰੱਖਿਅਤ ਕੀਤੀਆਂ ਅਰਜ਼ੀ ਦੀਆਂ ਨੋਟਸ ਵੀ ਮਿਟਾ ਦਿਓ"
+ },
+ "consent.expiry": {
+  "source": "4ec1e447dde09983",
+  "text": "ਜੋ ਕੁਝ ਤੁਸੀਂ ਦਰਜ ਕਰਦੇ ਹੋ ਉਹ ਸਿਰਫ਼ ਇਸ ਬ੍ਰਾਊਜ਼ਰ ਟੈਬ ਵਿੱਚ ਹੀ ਰਹਿੰਦਾ ਹੈ। ਜਦੋਂ ਤੁਸੀਂ ਟੈਬ ਬੰਦ ਕਰਦੇ ਹੋ, 30 ਮਿੰਟ ਤੱਕ ਵਰਤੋਂ ਨਾ ਕਰਨ 'ਤੇ, ਜਾਂ ਜਦੋਂ ਤੁਸੀਂ \"ਮੇਰਾ ਡਾਟਾ ਸਾਫ਼ ਕਰੋ\"ਬਟਨ ਦਬਾਉਂਦੇ ਹੋ, ਤਾਂ ਇਹ ਮਿਟ ਜਾਂਦਾ ਹੈ।"
+ },
+ "consent.intro": {
+  "source": "078ec2d9096c1cc4",
+  "text": "ਇਹ ਇੱਕ ਤਿਆਰੀ ਟੂਲ ਹੈ। ਇਹ ਸਹੀ ਦਸਤਾਵੇਜ਼ ਅਤੇ ਵੇਰਵੇ ਇਕੱਠੇ ਕਰਨ ਵਿੱਚ ਤੁਹਾਡੀ ਮਦਦ ਕਰਦਾ ਹੈ, ਤਾਂ ਜੋ ਤੁਸੀਂ ਅਧਿਕਾਰਤ ਪੋਰਟਲ 'ਤੇ ਜਾਂ ਕਿਸੇ ਸੀ.ਐੱਸ.ਸੀ. (CSC) 'ਤੇ ਅਰਜ਼ੀ ਦੇ ਸਕੋ। ਇਹ ਕੋਈ ਸਰਕਾਰੀ ਸੇਵਾ ਨਹੀਂ ਹੈ ਅਤੇ ਇਹ ਕੁਝ ਵੀ ਜਮ੍ਹਾਂ ਨਹੀਂ ਕਰਵਾਉਂਦਾ।"
+ },
+ "consent.no_authority": {
+  "source": "5181715bd76fef83",
+  "text": "ਅਸੀਂ UIDAI ਜਾਂ ਕਿਸੇ ਸਰਕਾਰੀ ਸਿਸਟਮ ਨਾਲ ਤੁਹਾਡੇ ਦਸਤਾਵੇਜ਼ਾਂ ਦੀ ਜਾਂਚ ਨਹੀਂ ਕਰਦੇ। \"ਫਾਰਮੈਟ ਸਹੀ ਲੱਗਦਾ ਹੈ\" ਵਰਗੇ ਨਤੀਜੇ ਦਾ ਸਿਰਫ਼ ਇਹ ਮਤਲਬ ਹੈ ਕਿ ਨੰਬਰ ਦਾ ਆਕਾਰ ਸਹੀ ਹੈ। ਇਹ ਇਸ ਗੱਲ ਦਾ ਸਬੂਤ ਨਹੀਂ ਹੈ ਕਿ ਦਸਤਾਵੇਜ਼ ਅਸਲੀ ਹੈ।"
+ },
+ "consent.not_stored": {
+  "source": "677c799c5256bd0a",
+  "text": "ਸਾਡਾ ਸਰਵਰ ਨਤੀਜਾ ਕੱਢਣ ਲਈ ਇਨ੍ਹਾਂ ਦੀ ਵਰਤੋਂ ਕਰਦਾ ਹੈ ਅਤੇ ਇਨ੍ਹਾਂ ਨੂੰ ਸਟੋਰ ਨਹੀਂ ਕਰਦਾ। ਹਰ ਦਸਤਾਵੇਜ਼ ਲਈ ਇਸਨੂੰ ਸਿਰਫ਼ 0 ਤੋਂ 100 ਤੱਕ ਦਾ ਸਕੋਰ ਪ੍ਰਾਪਤ ਹੁੰਦਾ ਹੈ।"
+ },
+ "consent.search_note": {
+  "source": "8d3a7370ae930f72",
+  "text": "ਖੋਜ ਲਈ ਵੱਖਰਾ ਨਿਯਮ: ਤੁਸੀਂ ਖੋਜ ਪੰਨਿਆਂ 'ਤੇ ਜੋ ਵੀ ਟਾਈਪ ਜਾਂ ਬੋਲਦੇ ਹੋ, ਉਸਨੂੰ ਸਮਝਣ ਲਈ AI ਸੇਵਾਵਾਂ (Google Gemini ਅਤੇ Groq) ਨੂੰ ਭੇਜਿਆ ਜਾਂਦਾ ਹੈ। ਉੱਥੇ ਕਦੇ ਵੀ ਕੋਈ ID ਨੰਬਰ ਨਾ ਪਾਓ। ਇਸ ਤਿਆਰੀ ਟੂਲ ਵਿੱਚੋਂ ਕੁਝ ਵੀ ਉਨ੍ਹਾਂ ਨੂੰ ਨਹੀਂ ਭੇਜਿਆ ਜਾਂਦਾ।"
+ },
+ "consent.sent_body": {
+  "source": "3b1661bf0504fb4c",
+  "text": "ਸਿਰਫ਼ ਉਹੀ ਜੋ ਇਸ ਯੋਜਨਾ ਦੇ ਯੋਗਤਾ ਨਿਯਮਾਂ ਦੀ ਜਾਂਚ ਕਰਨ ਲਈ ਲੋੜੀਂਦਾ ਹੈ:"
+ },
+ "consent.sent_language": {
+  "source": "beed0d967596d7b4",
+  "text": "ਤੁਹਾਡੀ ਭਾਸ਼ਾ"
+ },
+ "consent.sent_language_why": {
+  "source": "46121ff685cbeec0",
+  "text": "ਤੁਹਾਡੀ ਭਾਸ਼ਾ ਵਿੱਚ ਜਵਾਬ ਦੇਣ ਲਈ।"
+ },
+ "consent.sent_none": {
+  "source": "7d8fdba53abe148b",
+  "text": "ਯੋਗਤਾ ਦੀ ਜਾਂਚ ਲਈ ਇਸ ਯੋਜਨਾ ਨੂੰ ਕਿਸੇ ਨਿੱਜੀ ਵੇਰਵੇ ਦੀ ਲੋੜ ਨਹੀਂ ਹੈ। ਅਸੀਂ ਹָਰ ਦਸਤਾਵੇਜ਼ ਲਈ 0 ਤੋਂ 100 ਤੱਕ ਦਾ ਸਕੋਰ ਅਤੇ ਇਹ ਵੀ ਭੇਜਦੇ ਹਾਂ ਕਿ ਤੁਸੀਂ ਕਿਹੜੇ ਸਵਾਲਾਂ ਦੇ ਜਵਾਬ ਦਿੱਤੇ ਹਨ, ਜਵਾਬ ਕਦੇ ਨਹੀਂ।"
+ },
+ "consent.sent_optional": {
+  "source": "930b810717400cea",
+  "text": "ਜਿੱਥੇ ਉਪਲਬਧ ਹੋਵੇ, ਤੁਸੀਂ ਇਨ੍ਹਾਂ ਲਈ \"ਮੈਂ ਇਹ ਦੱਸਣਾ ਨਹੀਂ ਚਾਹੁੰਦਾ/ਚਾਹੁੰਦੀ\" ਚੁਣ ਸਕਦੇ ਹੋ। ਫਿਰ ਵੇਰਵਾ ਨਹੀਂ ਭੇਜਿਆ ਜਾਂਦਾ, ਅਤੇ ਅਸੀਂ ਤੁਹਾਨੂੰ ਉਹ ਨਿਯਮ ਆਪਣੇ ਆਪ ਜਾਂਚਣ ਲਈ ਕਹਿੰਦੇ ਹਾਂ।"
+ },
+ "consent.sent_scheme": {
+  "source": "24289ab20b7ef38c",
+  "text": "ਇਸ ਯੋਜਨਾ ਦਾ ਕੋਡ"
+ },
+ "consent.sent_scheme_why": {
+  "source": "ba3c37796ed62b6e",
+  "text": "ਇਸਦੀ ਚੈੱਕਲਿਸਟ ਅਤੇ ਨਿਯਮ ਲੋਡ ਕਰਨ ਲਈ।"
+ },
+ "consent.sent_title": {
+  "source": "6ee454acf858381f",
+  "text": "ਸਾਡੇ ਸਰਵਰ ਨੂੰ ਭੇਜਿਆ ਗਿਆ"
+ },
+ "consent.stays_body": {
+  "source": "6e8467a7d22613ea",
+  "text": "ਤੁਹਾਡੇ ਦਸਤਾਵੇਜ਼ ਤੁਹਾਡੇ ਬ੍ਰਾਊਜ਼ਰ ਦੇ ਅੰਦਰ ਪੜ੍ਹੇ ਜਾਂਦੇ ਹਨ। ਇਹ ਕਦੇ ਵੀ ਇਸ ਡਿਵਾਈਸ ਨੂੰ ਨਹੀਂ ਛੱਡਦੇ:"
+ },
+ "consent.stays_title": {
+  "source": "e654fc084135bbda",
+  "text": "ਇਸ ਡਿਵਾਈਸ 'ਤੇ ਰਹਿੰਦਾ ਹੈ, ਕਦੇ ਨਹੀਂ ਭੇਜਿਆ ਜਾਂਦਾ"
+ },
+ "consent.title": {
+  "source": "85ea565153f4ebc3",
+  "text": "ਸ਼ੁਰੂ ਕਰਨ ਤੋਂ ਪਹਿਲਾਂ: ਤੁਹਾਡੀ ਗੋਪਨੀਯਤਾ"
+ },
+ "consistency.dob_mismatch": {
+  "source": "e92738d1e1440b58",
+  "text": "\"{a}\" ਅਤੇ \"{b}\" ਵਿੱਚ ਜਨਮ ਮਿਤੀ ਵੱਖਰੀ ਹੈ।"
+ },
+ "consistency.dob_mismatch_fix": {
+  "source": "463908bb206713d1",
+  "text": "ਜੇਕਰ ਦੋਵੇਂ ਤੁਹਾਡੇ ਆਪਣੇ ਦਸਤਾਵੇਜ਼ ਹਨ, ਤਾਂ ਅਰਜ਼ੀ ਦੇਣ ਤੋਂ ਪਹਿਲਾਂ ਗਲਤ ਦਸਤਾਵੇਜ਼ ਨੂੰ ਠੀਕ ਕਰਵਾ ਲਓ। ਆਧਾਰ ਨੂੰ ਕਿਸੇ ਆਧਾਰ ਸੈਂਟਰ 'ਤੇ ਅੱਪਡੇਟ ਕੀਤਾ ਜਾ ਸਕਦਾ ਹੈ।"
+ },
+ "consistency.name_mismatch": {
+  "source": "0fb444c7e8efb168",
+  "text": "\"{a}\" ਅਤੇ \"{b}\" ਵਿੱਚ ਨਾਮ ਵੱਖਰਾ ਹੈ।"
+ },
+ "consistency.name_mismatch_fix": {
+  "source": "3a4032fb802eb5c1",
+  "text": "ਜੇਕਰ ਦੋਵੇਂ ਤੁਹਾਡੇ ਆਪਣੇ ਦਸਤਾਵੇਜ਼ ਹਨ, ਤਾਂ ਕਿਸੇ ਇੱਕ ਨੂੰ ਠੀਕ ਕਰਵਾਓ ਤਾਂ ਜੋ ਨਾਮ ਮੇਲ ਖਾ ਜਾਣ, ਜਾਂ ਨਾਮ-ਬਦਲੀ ਦਾ ਹਲਫ਼ਨਾਮਾ (ਐਫੀਡੇਵਿਟ) ਜਾਂ ਗਜ਼ਟ ਨੋਟਿਸ ਨਾਲ ਰੱਖੋ। ਫਾਰਮ 'ਤੇ ਆਧਾਰ ਵਾਲੇ ਨਾਮ ਦੀ ਵਰਤੋਂ ਕਰੋ।"
+ },
+ "consistency.name_variation": {
+  "source": "2088a9b4e8f60ad2",
+  "text": "\"{a}\" ਅਤੇ \"{b}\" ਵਿੱਚ ਨਾਮ ਦੇ ਸਪੈਲਿੰਗ ਥੋੜ੍ਹੇ ਵੱਖਰੇ ਹਨ।"
+ },
+ "consistency.name_variation_fix": {
+  "source": "52d2d1e1601c6d57",
+  "text": "ਫਾਰਮ 'ਤੇ ਆਪਣਾ ਨਾਮ ਬਿਲਕੁਲ ਉਸੇ ਤਰ੍ਹਾਂ ਲਿਖੋ ਜਿਵੇਂ ਤੁਹਾਡੇ ਆਧਾਰ 'ਤੇ ਹੈ। ਜੇਕਰ ਬੈਂਕ ਪਾਸਬੁੱਕ ਵਿੱਚ ਫ਼ਰਕ ਹੈ, ਤਾਂ ਬੈਂਕ ਨੂੰ ਇਸਨੂੰ ਅੱਪਡੇਟ ਕਰਨ ਲਈ ਕਹੋ।"
+ },
+ "consistency.state_mismatch": {
+  "source": "20223c78412d0176",
+  "text": "\"{a}\" ਵਿੱਚ ਉਸ ਰਾਜ ਤੋਂ ਵੱਖਰਾ ਰਾਜ ਦੱਸਿਆ ਗਿਆ ਹੈ ਜੋ ਤੁਹਾਡੇ ਵੇਰਵਿਆਂ ਵਿੱਚ ਹੈ।"
+ },
+ "consistency.state_mismatch_fix": {
+  "source": "3ad3cb8fc1639d21",
+  "text": "ਸੂਬਾ ਸਕੀਮਾਂ ਲਈ ਉਸੇ ਸੂਬੇ ਦੇ ਸਬੂਤ ਦੀ ਲੋੜ ਹੁੰਦੀ ਹੈ। ਆਪਣੇ ਵੇਰਵੇ ਠੀਕ ਕਰੋ, ਜਾਂ ਉਸ ਸੂਬੇ ਦਾ ਡੋਮਸਾਈਲ ਜਾਂ ਰਿਹਾਇਸ਼ੀ ਸਬੂਤ ਵਰਤੋ ਜਿੱਥੇ ਤੁਸੀਂ ਰਹਿੰਦੇ ਹੋ।"
+ },
+ "csc.by_location": {
+  "source": "30cbc33ba1a5d9de",
+  "text": "ਮ a my location (ਮੇਰੀ ਟਿਕਾਣਾ ਸਥਿਤੀ) ਦੀ ਵਰਤੋਂ ਕਰੋ"
+ },
+ "csc.by_place": {
+  "source": "55bd26ab06d18d6c",
+  "text": "ਜਾਂ ਕੋਈ ਥਾਂ ਚੁਣੋ"
+ },
+ "csc.denied": {
+  "source": "a89da284c14206ea",
+  "text": "ਲੋਕੇਸ਼ਨ ਸਾਂਝੀ ਨਹੀਂ ਕੀਤੀ ਗਈ ਸੀ। ਇਸਦੀ ਬਜਾਏ ਆਪਣਾ ਰਾਜ ਅਤੇ ਜ਼ਿਲ੍ਹਾ ਚੁਣੋ।"
+ },
+ "csc.distance": {
+  "source": "0f5d146e3720ddf6",
+  "text": "{km} ਕਿਲੋਮੀਟਰ ਦੂਰ"
+ },
+ "csc.district": {
+  "source": "a142e1de31f38134",
+  "text": "ਜ਼ਿਲ੍ਹਾ ਜਾਂ ਸ਼ਹਿਰ (ਵਿਕਲਪਕ)"
+ },
+ "csc.failed": {
+  "source": "a27370d419ac1607",
+  "text": "ਅਸੀਂ ਇਸ ਸਮੇਂ ਕੇਂਦਰਾਂ ਦੀ ਭਾਲ ਨਹੀਂ ਕਰ ਸਕੇ। ਥੋੜ੍ਹੀ ਦੇਰ ਵਿੱਚ ਦੁਬਾਰਾ ਕੋਸ਼ਿਸ਼ ਕਰੋ।"
+ },
+ "csc.intro": {
+  "source": "483ebbbd62de7aa1",
+  "text": "ਇੱਕ ਕਾਮਨ ਸਰਵਿਸ ਸੈਂਟਰ (CSC) ਆਮ ਤੌਰ 'ਤੇ ਮਾਮੂਲੀ ਫੀਸ ਲੈ ਕੇ ਤੁਹਾਡੇ ਨਾਲ ਫਾਰਮ ਭਰ ਸਕਦਾ ਹੈ ਅਤੇ ਜਮ੍ਹਾਂ ਕਰ ਸਕਦਾ ਹੈ। ਆਪਣਾ ਪੈਕ ਅਤੇ ਆਪਣੇ ਅਸਲ ਦਸਤਾਵੇਜ਼ ਨਾਲ ਲੈ ਕੇ ਜਾਓ।"
+ },
+ "csc.loading": {
+  "source": "6512aa0d7dd3fcbb",
+  "text": "ਕੇਂਦਰਾਂ ਦੀ ਭਾਲ ਕੀਤੀ ਜਾ ਰਹੀ ਹੈ..."
+ },
+ "csc.location_consent": {
+  "source": "8ff709de2019c80f",
+  "text": "ਜੇ ਤੁਸੀਂ ਸਹਿਮਤ ਹੋ, ਤਾਂ ਤੁਹਾਡੀ ਸਥਿਤੀ (location) ਨੂੰ ਸਿਰਫ਼ ਇੱਕ ਵਾਰ ਪੜ੍ਹ ਕੇ ਸਾਡੇ ਸਰਵਰ 'ਤੇ ਨੇੜਲੇ ਕੇਂਦਰ ਲੱਭਣ ਲਈ ਭੇਜਿਆ ਜਾਂਦਾ ਹੈ। ਇਹ ਨਾ ਤਾਂ ਇਸ ਡਿਵਾਈਸ 'ਤੇ ਅਤੇ ਨਾ ਹੀ ਸਰਵਰ 'ਤੇ ਸੇਵ ਕੀਤੀ ਜਾਂਦੀ ਹੈ।"
+ },
+ "csc.none": {
+  "source": "9777efac6e33c9c0",
+  "text": "ਇੱਥੇ ਕੋਈ ਕੇਂਦਰ ਸੂਚੀਬੱਧ ਨਹੀਂ ਹੈ। ਆਪਣੇ ਗ੍ਰਾਮ ਪੰਛਾਇਤ ਤੋਂ ਪੁੱਛੋ ਜਾਂ ਭਾਰਤ ਸਰਕਾਰ ਦੇ ਸੀ.ਐੱਸ.ਸੀ. ਲੋਕੇਟਰ 'ਤੇ ਖੋਜ ਕਰੋ।"
+ },
+ "csc.search": {
+  "source": "a758b37c8307efb4",
+  "text": "ਕੇਂਦਰ ਲੱਭੋ"
+ },
+ "csc.state": {
+  "source": "a3b50c476732c740",
+  "text": "ਰਾਜ"
+ },
+ "csc.title": {
+  "source": "ccd411cb5f2e890e",
+  "text": "ਜਾਂ ਕਿਸੇ CSC 'ਤੇ ਅਪਲਾਈ ਕਰੋ"
+ },
+ "csc.use_location": {
+  "source": "f8b480a21f01869a",
+  "text": "ਇੱਕ ਵਾਰ ਇਜਾਜ਼ਤ ਦਿਓ ਅਤੇ ਕੇਂਦਰ ਲੱਭੋ"
+ },
+ "detail.account_holder_name": {
+  "source": "26597f8eb7eed74e",
+  "text": "ਬੈਂਕ ਖਾਤਾ ਧਾਰਕ ਦਾ ਨਾਮ"
+ },
+ "detail.bank_name": {
+  "source": "a5f8fdf1860573bc",
+  "text": "ਬੈਂਕ ਦਾ ਨਾਮ"
+ },
+ "detail.branch": {
+  "source": "13326df4115ce905",
+  "text": "ਬੈਂਕ ਦੀ ਸ਼ਾਖਾ"
+ },
+ "detail.date_of_birth": {
+  "source": "eb4c4e239122d42d",
+  "text": "ਜਨਮ ਮਿਤੀ"
+ },
+ "detail.father_or_spouse_name": {
+  "source": "cbbda4d90f6d57b5",
+  "text": "ਪਿਤਾ ਜਾਂ ਪਤੀ ਦਾ ਨਾਮ"
+ },
+ "detail.full_name": {
+  "source": "273c144735bd928a",
+  "text": "ਪੂਰਾ ਨਾਮ, ਜਿਵੇਂ ਕਿ ਤੁਹਾਡੀ ਆਈ.ਡੀ. ਉੱਤੇ ਹੈ"
+ },
+ "detail.ifsc": {
+  "source": "cf583c60fbdf5b5f",
+  "text": "ਆਈ.ਐੱੱਫ.ਐੱਸ.ਸੀ. (IFSC) ਕੋਡ"
+ },
+ "detail.land_owner_name": {
+  "source": "0c79b767b5c3f085",
+  "text": "ਜ਼ਮੀਨ ਮਾਲਕ ਦਾ ਨਾਮ"
+ },
+ "detail.pincode": {
+  "source": "63701dfdc6938693",
+  "text": "ਪਿੰਨ ਕੋਡ"
+ },
+ "docs.checked_as": {
+  "source": "3c239a1c9087fd55",
+  "text": "ਇਸ ਵਜੋਂ ਜਾਂਚ ਕੀਤੀ ਗਈ: {type}"
+ },
+ "docs.have": {
+  "source": "5fd94c6856f79da2",
+  "text": "ਇਹ ਮੇਰੇ ਕੋਲ ਹੈ"
+ },
+ "docs.have_skip_check": {
+  "source": "fddc0e2cf9a24190",
+  "text": "ਇਹ ਮੇਰੇ ਕੋਲ ਹੈ, ਜਾਂਚ ਨੂੰ ਛੱਡੋ"
+ },
+ "docs.have_unchecked": {
+  "source": "2683aeacf5f47933",
+  "text": "ਇੱਥੇ ਜਾਂਚ ਨਹੀਂ ਕੀਤੀ ਗਈ। ਜੇਕਰ ਤੁਸੀਂ ਚਾਹੁੰਦੇ ਹੋ ਕਿ ਅਸੀਂ ਆਮ ਸਮੱਸਿਆਵਾਂ ਦੀ ਭਾਲ ਕਰੀਏ ਤਾਂ ਇਸਨੂੰ ਸਕੈਨ ਕਰੋ।"
+ },
+ "docs.intro": {
+  "source": "0ed69e48d062919d",
+  "text": "ਹਰੇਕ ਦਸਤਾਵੇਜ਼ ਦੀ ਫੋਟੋ ਖਿੱਚੋ, ਜਾਂ ਕੋਈ ਫਾਈਲ ਚੁਣੋ। ਅਸੀਂ ਇਸਨੂੰ ਇਸ ਡਿਵਾਈਸ 'ਤੇ ਪੜ੍ਹਦੇ ਹਾਂ ਅਤੇ ਤੁਹਾਨੂੰ ਦੱਸਦੇ ਹਾਂ ਕਿ ਕੀ ਕੋਈ ਅਜਿਹੀ ਚੀਜ਼ ਹੈ ਜਿਸ ਨਾਲ ਤੁਹਾਡੀ ਅਰਜ਼ੀ ਰੱਦ ਹੋ ਸਕਦੀ ਹੈ।"
+ },
+ "docs.missing": {
+  "source": "d5390ede8fa07836",
+  "text": "ਇਹ ਮੇਰੇ ਕੋਲ ਨਹੀਂ ਹੈ"
+ },
+ "docs.missing_note": {
+  "source": "df30f087f481b39d",
+  "text": "ਇਹ ਗਾਇਬ ਵਜੋਂ ਤੁਹਾਡੀ ਸੂਚੀ ਵਿੱਚ ਰਹਿੰਦਾ ਹੈ। ਤੁਸੀਂ ਜਾਰੀ ਰੱਖ ਸਕਦੇ ਹੋ ਅਤੇ ਇਸਨੂੰ ਬਾਅਦ ਵਿੱਚ ਜੋੜ ਸਕਦੇ ਹੋ।"
+ },
+ "docs.none": {
+  "source": "4fc987c294eb5d89",
+  "text": "ਇਹ ਸਕੀਮ ਕਿਸੇ ਵੀ ਦਸਤਾਵੇਜ਼ ਦੀ ਸੂਚੀ ਨਹੀਂ ਦਿੰਦੀ। ਅਪਲਾਈ ਕਰਨ ਤੋਂ ਪਹਿਲਾਂ ਅਧਿਕਾਰਤ ਪੰਨੇ ਦੀ ਜਾਂਚ ਕਰੋ।"
+ },
+ "docs.privacy": {
+  "source": "7ae642284502a8e7",
+  "text": "ਫੋਟੋਆਂ ਤੁਹਾਡੇ ਬ੍ਰਾਊਜ਼ਰ ਦੇ ਅੰਦਰ ਪੜ੍ਹੀਆਂ ਜਾਂਦੀਆਂ ਹਨ ਅਤੇ ਅਪਲੋਡ ਜਾਂ ਸੇਵ ਨਹੀਂ ਕੀਤੀਆਂ ਜਾਂਦੀਆਂ। ਅਸੀਂ ਆਈਡੀ ਨੰਬਰ ਦੇ ਸਿਰਫ਼ ਆਖਰੀ 4 ਅੱਖਰ ਰੱਖਦੇ ਹਾਂ।"
+ },
+ "docs.progress": {
+  "source": "950edc0aca241678",
+  "text": "{total} ਵਿੱਚੋਂ {done} ਦਸਤਾਵੇਜ਼ ਪੂਰੇ ਹੋ ਗਏ"
+ },
+ "docs.scan": {
+  "source": "f0ddea1e610ceb3a",
+  "text": "ਇਸ ਦਸਤਾਵੇਜ਼ ਨੂੰ ਸਕੈਨ ਕਰੋ"
+ },
+ "docs.scan_again": {
+  "source": "3d04584dff38e94e",
+  "text": "ਦੁਬਾਰਾ ਸਕੈਨ ਕਰੋ"
+ },
+ "docs.scan_kept": {
+  "source": "28b5f4dc6153934e",
+  "text": "ਇਸ ਦਸਤਾਵੇਜ਼ ਦੀ ਪਹਿਲਾਂ ਜਾਂਚ ਕੀਤੀ ਗਈ ਸੀ। ਫੋਟੋ ਅਤੇ ਇਸਦਾ ਟੈਕਸਟ ਨਹੀਂ ਰੱਖਿਆ ਗਿਆ ਸੀ, ਇਸ ਲਈ ਵੇਰਵੇ ਦੇਖਣ ਲਈ ਇਸਨੂੰ ਦੁਬਾਰਾ ਸਕੈਨ ਕਰੋ।"
+ },
+ "docs.status_have": {
+  "source": "5fd94c6856f79da2",
+  "text": "ਇਹ ਮੇਰੇ ਕੋਲ ਹੈ"
+ },
+ "docs.status_missing": {
+  "source": "6be36ca49ee85210",
+  "text": "ਗਾਇਬ ਹੈ"
+ },
+ "docs.status_scanned": {
+  "source": "0efd92a335901ac9",
+  "text": "ਜਾਂਚ ਕੀਤੀ ਗਈ"
+ },
+ "docs.status_todo": {
+  "source": "100ec1bc78a4cc83",
+  "text": "ਕਰਨਾ ਹੈ"
+ },
+ "docs.suggest_body": {
+  "source": "354abb87b00feb59",
+  "text": "ਹਰ ਇੱਕ ਦੀ ਪੁਸ਼ਟੀ ਕਰੋ। ਸਿਰਫ਼ ਉਹੀ ਵਰਤਿਆ ਜਾਂਦਾ ਹੈ ਜਿਸਦੀ ਤੁਸੀਂ ਪੁਸ਼ਟੀ ਕਰਦੇ ਹੋ ਤਾਂ ਜੋ ਤੁਹਾਡੇ ਵੇਰਵੇ ਅਤੇ ਤੁਹਾਡੀ ਜਵਾਬ ਸ਼ੀਟ ਨੂੰ ਭਰਿਆ ਜਾ ਸਕੇ।"
+ },
+ "docs.suggest_differs": {
+  "source": "0a2b6d998151aa01",
+  "text": "ਤੁਹਾਡੇ ਕੋਲ ਜੋ ਹੁਣ ਹੈ ਉਸ ਤੋਂ ਵੱਖਰਾ: {value}"
+ },
+ "docs.suggest_skip": {
+  "source": "d4fdd8f09e4bbfb2",
+  "text": "ਨਾ ਵਰਤੋ"
+ },
+ "docs.suggest_skipped": {
+  "source": "dccafe55abe3dd98",
+  "text": "ਨਹੀਂ ਵਰਤਿਆ ਗਿਆ"
+ },
+ "docs.suggest_title": {
+  "source": "4b0794fc97541dfc",
+  "text": "ਕੀ ਦਸਤਾਵੇਜ਼ ਵਿੱਚੋਂ ਇਹਨਾਂ ਵੇਰਵਿਆਂ ਦੀ ਵਰਤੋਂ ਕਰਨੀ ਹੈ?"
+ },
+ "docs.suggest_use": {
+  "source": "b29199652039e749",
+  "text": "ਇਹ ਵਰਤੋ"
+ },
+ "docs.suggest_used": {
+  "source": "ae7d8dfac9ff5e0f",
+  "text": "ਵਰਤਿਆ ਗਿਆ"
+ },
+ "docs.title": {
+  "source": "abf1de5a6e054d65",
+  "text": "ਆਪਣੇ ਦਸਤਾਵੇਜ਼ਾਂ ਦੀ ਜਾਂਚ ਕਰੋ"
+ },
+ "docs.where_title": {
+  "source": "7bc4d9a2803c9a0a",
+  "text": "ਇਹ ਕਿੱਥੋਂ ਪ੍ਰਾਪਤ ਕਰਨਾ ਹੈ:"
+ },
+ "eligibility.based_on": {
+  "source": "2d106b2518ac9c95",
+  "text": "ਇਹ ਕਿਸ 'ਤੇ ਅਧਾਰਤ ਹੈ"
+ },
+ "eligibility.check": {
+  "source": "c4bdf1810f9dd912",
+  "text": "ਅਸੀਂ ਅਜੇ ਨਹੀਂ ਦੱਸ ਸਕਦੇ"
+ },
+ "eligibility.check_body": {
+  "source": "7c90bbb1fd5d1eab",
+  "text": "ਇਸ ਸਕੀਮ ਦੇ ਕੁਝ ਨਿਯਮਾਂ ਲਈ ਅਜਿਹੇ ਵੇਰਵਿਆਂ ਦੀ ਲੋੜ ਹੁੰਦੀ ਹੈ ਜੋ ਸਾਡੇ ਕੋਲ ਅਜੇ ਨਹੀਂ ਹਨ, ਜਾਂ ਅਜਿਹੀਆਂ ਸ਼ਰਤਾਂ ਦੀ ਜਿਨ੍ਹਾਂ ਦੀ ਪੁਸ਼ਟੀ ਸਿਰਫ਼ ਤੁਸੀਂ ਹੀ ਕਰ ਸਕਦੇ ਹੋ।"
+ },
+ "eligibility.continue_anyway": {
+  "source": "873567be309f124e",
+  "text": "ਫਿਰ ਵੀ ਜਾਰੀ ਰੱਖੋ"
+ },
+ "eligibility.intro": {
+  "source": "7ce3c2f872b8ddd1",
+  "text": "ਇੱਕ ਪਹਿਲੀ ਝਲਕ, ਤੁਹਾਡੀ ਖੋਜ ਤੋਂ ਸਾਡੇ ਵੱਲੋਂ ਪਹਿਲਾਂ ਹੀ ਜਾਣੇ ਜਾਂਦੇ ਵੇਰਵਿਆਂ ਦੇ ਆਧਾਰ 'ਤੇ। ਤੁਸੀਂ ਅਗਲੇ ਪੜਾਵਾਂ ਵਿੱਚ ਹਰ ਚੀਜ਼ ਨੂੰ ਠੀਕ ਕਰ ਸਕਦੇ ਹੋ।"
+ },
+ "eligibility.likely": {
+  "source": "8ae6f81ad98473a1",
+  "text": "ਤੁਸੀਂ ਯੋਗ ਜਾਪਦੇ ਹੋ"
+ },
+ "eligibility.likely_body": {
+  "source": "0b5eef63b7aff376",
+  "text": "ਤੁਸੀਂ ਸਾਨੂੰ ਜੋ ਵੀ ਦੱਸਿਆ ਹੈ ਉਹ ਇਸ ਯੋਜਨਾ ਦੇ ਕਿਸੇ ਨਿਯਮ ਨੂੰ ਨਹੀਂ ਤੋੜਦਾ। ਯੋਜਨਾ ਚਲਾਉਣ ਵਾਲਾ ਦਫ਼ਤਰ ਫ਼ੈਸਲਾ ਕਰਦਾ ਹੈ।"
+ },
+ "eligibility.no": {
+  "source": "38948e6931fe5676",
+  "text": "ਸ਼ਾਇਦ ਤੁਸੀਂ ਯੋਗ ਨਹੀਂ ਹੋ"
+ },
+ "eligibility.no_body": {
+  "source": "4ea12ac9a861a00e",
+  "text": "ਤੁਹਾਡੇ ਵੱਲੋਂ ਸਾਨੂੰ ਦੱਸੇ ਗਏ ਵੇਰਵਿਆਂ ਅਨੁਸਾਰ, ਇਸ ਯੋਜਨਾ ਦਾ ਇੱਕ ਨਿਯਮ ਪੂਰਾ ਨਹੀਂ ਹੁੰਦਾ:"
+ },
+ "eligibility.no_facts_needed": {
+  "source": "77b6957e4729881a",
+  "text": "ਇਸ ਯੋਜਨਾ ਦਾ ਕੋਈ ਅਜਿਹਾ ਨਿਯਮ ਨਹੀਂ ਹੈ ਜਿਸਦੀ ਅਸੀਂ ਨਿੱਜੀ ਵੇਰਵਿਆਂ ਤੋਂ ਜਾਂਚ ਕਰ ਸਕੀਏ।"
+ },
+ "eligibility.nothing_known": {
+  "source": "3d020a9c60588e7e",
+  "text": "ਅਸੀਂ ਅਜੇ ਤੁਹਾਡੇ ਬਾਰੇ ਕੁਝ ਨਹੀਂ ਜਾਣਦੇ। ਤੁਹਾਨੂੰ ਸਿਰਫ਼ ਉਹ ਪੁੱਛਿਆ ਜਾਵੇਗਾ ਜੋ ਇਸ ਯੋਜਨਾ ਨੂੰ ਲੋੜੀਂਦਾ ਹੈ, \"ਤੁਹਾਡੇ ਵੇਰਵੇ\" ਕਦਮ ਵਿੱਚ।"
+ },
+ "eligibility.title": {
+  "source": "7d78e557b64e0eae",
+  "text": "ਕੀ ਤੁਸੀਂ ਯੋਗ ਹੋਣ ਦੀ ਸੰਭਾਵਨਾ ਰੱਖਦੇ ਹੋ?"
+ },
+ "eligibility.unknown_title": {
+  "source": "233a16e97161a67e",
+  "text": "ਅਜੇ ਪਤਾ ਕਰਨਾ ਬਾਕੀ ਹੈ"
+ },
+ "fact.age": {
+  "source": "fc244ab0ed81c83e",
+  "text": "ਉਮਰ (ਸਾਲਾਂ ਵਿੱਚ)"
+ },
+ "fact.annual_income": {
+  "source": "536343be80feb7b5",
+  "text": "ਸਾਲਾਨਾ ਪਰਿਵਾਰਕ ਆਮਦਨ (ਰੁਪਏ)"
+ },
+ "fact.category": {
+  "source": "c8c72ad1140fe222",
+  "text": "ਸਮਾਜਿਕ ਵਰਗ"
+ },
+ "fact.disability_percentage": {
+  "source": "ebd2cdd49bdbc790",
+  "text": "ਅੰਗਹੀਣਤਾ ਦੀ ਪ੍ਰਤੀਸ਼ਤਤਾ"
+ },
+ "fact.gender": {
+  "source": "a04630ef8bc3da8c",
+  "text": "ਲਿੰਗ"
+ },
+ "fact.state": {
+  "source": "a3b50c476732c740",
+  "text": "ਰਾਜ"
+ },
+ "field.choose": {
+  "source": "895ba517a993c95a",
+  "text": "ਚੁਣੋ..."
+ },
+ "field.personal": {
+  "source": "845f9286400f4269",
+  "text": "ਨਿੱਜੀ"
+ },
+ "field.prefer_not": {
+  "source": "51fcc57e9bf9e07d",
+  "text": "ਦੱਸਣਾ ਨਹੀਂ ਚਾਹੁੰਦੇ"
+ },
+ "field.sensitive": {
+  "source": "2c64c030d4952080",
+  "text": "ਸੰਵੇਦਨਸ਼ੀਲ"
+ },
+ "field.why": {
+  "source": "f7845de9281bf673",
+  "text": "ਅਸੀਂ ਇਹ ਕਿਉਂ ਪੁੱਛਦੇ ਹਾਂ:"
+ },
+ "flow.failed": {
+  "source": "db9e3331af78a8e0",
+  "text": "ਅਸੀਂ ਇਸ ਸਕੀਮ ਨੂੰ ਲੋਡ ਨਹੀਂ ਕਰ ਸਕੇ। ਆਪਣਾ ਕਨੈਕਸ਼ਨ ਚੈੱਕ ਕਰੋ।"
+ },
+ "flow.language": {
+  "source": "a4fe65264ef7dbb3",
+  "text": "ਭਾਸ਼ਾ"
+ },
+ "flow.loading": {
+  "source": "e87ada5574c13db5",
+  "text": "ਸਕੀਮ ਲੋਡ ਹੋ ਰਹੀ ਹੈ..."
+ },
+ "flow.no_scheme": {
+  "source": "2b710a28bcd06a76",
+  "text": "ਪਹਿਲਾਂ ਕਿਸੇ ਸਕੀਮ ਦੀ ਖੋਜ ਕਰੋ ਅਤੇ ਇਸ ਨੂੰ ਚੁਣੋ। ਫਿਰ ਤੁਸੀਂ ਇੱਥੇ ਆਪਣੀ ਅਰਜ਼ੀ ਤਿਆਰ ਕਰ ਸਕਦੇ ਹੋ।"
+ },
+ "flow.not_found": {
+  "source": "82b05807d3718d5b",
+  "text": "ਾਨੂੰ ਇਹ ਸਕੀਮ ਨਹੀਂ ਮਿਲੀ। ਵਾਪਸ ਜਾਓ ਅਤੇ ਖੋਜ ਵਿੱਚੋਂ ਕੋਈ ਸਕੀਮ ਚੁਣੋ।"
+ },
+ "flow.retry": {
+  "source": "d8b8392e2c542950",
+  "text": "ਦੁਬਾਰਾ ਕੋਸ਼ਿਸ਼ ਕਰੋ"
+ },
+ "flow.step_of": {
+  "source": "e57e5f0a8c4a8581",
+  "text": "ਕਦਮ {n} ਦਾ {total}: {name}"
+ },
+ "flow.steps_label": {
+  "source": "f6e386dedb20215e",
+  "text": "ਤਿਆਰੀ ਦੇ ਕਦਮ"
+ },
+ "handoff.intro": {
+  "source": "a1b3c5b7380deb8d",
+  "text": "ਤੁਸੀਂ ਅਰਜ਼ੀ ਖੁਦ ਜਮ੍ਹਾਂ ਕਰਦੇ ਹੋ। ਆਪਣਾ ਪੈਕ (pack) ਆਪਣੇ ਕੋਲ ਖོਲ੍ਹ ਕੇ ਰੱਖੋ ਜਾਂ ਪ੍ਰਿੰਟ ਕਰਵਾ ਕੇ ਰੱਖੋ।"
+ },
+ "handoff.lookalike": {
+  "source": "28188bff277cf862",
+  "text": "ਕੁਝ ਵੀ ਟਾਈਪ ਕਰਨ ਤੋਂ ਪਹਿਲਾਂ ਐਡਰੈੱਸ ਬਾਰ ਦੀ ਜਾਂਚ ਕਰੋ। ਨਕਲੀ ਸਾਈਟਾਂ ਵੇਰਵੇ ਅਤੇ ਪੈਸੇ ਚੋਰੀ ਕਰਨ ਲਈ ਸਰਕਾਰੀ ਪੰਨਿਆਂ ਦੀ ਨਕਲ ਕਰਦੀਆਂ ਹਨ। ਪਤਾ ਬਿਲਕੁਲ ਉਹੀ ਹੋਣਾ ਚਾਹੀਦਾ ਹੈ ਜੋ ਇੱਥੇ ਦਿਖਾਇਆ ਗਿਆ ਹੈ।"
+ },
+ "handoff.no_portal": {
+  "source": "952916da82feb27a",
+  "text": "ਸਾਡੇ ਕੋਲ ਇਸ ਸਕੀਮ ਦੇ ਅਰਜ਼ੀ ਪੰਨੇ ਲਈ ਕੋਈ ਪੱਕਾ ਸਰਕਾਰੀ ਪਤਾ ਨਹੀਂ ਹੈ, ਇਸ ਲਈ ਅਸੀਂ ਕਿਸੇ ਲਿੰਕ ਨਾਲ ਨਹੀਂ ਜੋੜਦੇ। myScheme (ਭਾਰਤ ਸਰਕਾਰ ਦੀ ਡਾਇਰੈਕਟਰੀ) 'ਤੇ ਸਕੀਮ ਲੱਭੋ, ਜਾਂ ਕਿਸੇ CSC 'ਤੇ ਪੁੱਛੋ।"
+ },
+ "handoff.open_myscheme": {
+  "source": "ca1911a12b518f0a",
+  "text": "myScheme ਖੋਲ੍ਹੋ"
+ },
+ "handoff.open_portal": {
+  "source": "9df692a30b8f55a8",
+  "text": "ਅਧਿਕਾਰਤ ਪੋਰਟਲ ਖੋਲ੍ਹੋ"
+ },
+ "handoff.portal_document": {
+  "source": "e3c89fa92a06bd09",
+  "text": "ਇਹ ਲਿੰਕ ਨਿਯਮਾਂ ਵਾਲਾ ਇੱਕ ਅਧਿਕਾਰਤ ਦਸਤਾਵੇਜ਼ (PDF) ਖੋਲ੍ਹਦਾ ਹੈ, ਨਾ ਕਿ ਕੋਈ ਆਨਲਾਈਨ ਫਾਰਮ। ਉੱਥੇ ਪੜ੍ਹੋ ਕਿਵੇਂ ਅਪਲਾਈ ਕਰਨਾ ਹੈ, ਜਾਂ ਕਿਸੇ CSC 'ਤੇ ਪੁੱਛੋ।"
+ },
+ "handoff.portal_host": {
+  "source": "12c8c2de8e909526",
+  "text": "ਇਸ ਸਕੀਮ ਲਈ ਅਧਿਕਾਰਤ ਸਾਈਟ ਇਹ ਹੈ:"
+ },
+ "handoff.portal_title": {
+  "source": "953560dc6d79c177",
+  "text": "ਅਧਿਕਾਰਤ ਪੋਰਟਲ"
+ },
+ "handoff.title": {
+  "source": "231ff58ad97dc990",
+  "text": "ਅਧਿਕਾਰਤ ਸਾਈਟ 'ਤੇ ਅਪਲਾਈ ਕਰੋ"
+ },
+ "handoff.we_do_not_submit": {
+  "source": "91fd77c92a8d7fda",
+  "text": "ਲਿੰਕ ਇੱਕ ਨਵੇਂ ਟੈਬ ਵਿੱਚ ਖੁੱਲ੍ਹਦਾ ਹੈ। ਅਸੀਂ ਤੁਹਾਡਾ ਕੋਈ ਵੀ ਵੇਰਵਾ ਉਸ ਸਾਈਟ ਨੂੰ ਨਹੀਂ ਭੇਜਦੇ।"
+ },
+ "nav.back": {
+  "source": "76900f1bfd16c8d4",
+  "text": "ਪਿੱਛੇ"
+ },
+ "nav.continue": {
+  "source": "31fbef162594de01",
+  "text": "ਜਾਰੀ ਰੱਖੋ"
+ },
+ "pack.answers_body": {
+  "source": "2541776668e54001",
+  "text": "ਹਰ ਇੱਕ ਨੂੰ ਅਧਿਕਾਰਤ ਫਾਰਮ ਵਿੱਚ ਕਾਪੀ ਕਰੋ। ਅਧਿਕਾਰਤ ਫਾਰਮ ਇੱਕੋ ਚੀਜ਼ ਲਈ ਵੱਖਰੇ ਸ਼ਬਦਾਂ ਦੀ ਵਰਤੋਂ ਕਰ ਸਕਦਾ ਹੈ।"
+ },
+ "pack.answers_official": {
+  "source": "4ff3082aa75a0449",
+  "text": "ਲੇਬਲ ਉਸ ਤਰ੍ਹਾਂ ਦਿਖਾਏ ਗਏ ਹਨ ਜਿਵੇਂ {portal} 'ਤੇ ਹਨ ਜਿੱਥੇ ਅਸੀਂ ਉਨ੍ਹਾਂ ਬਾਰੇ ਜਾਣਦੇ ਹਾਂ।"
+ },
+ "pack.answers_title": {
+  "source": "0096b2b52988a1ae",
+  "text": "ਵੇਰਵੇ ਜੋ ਤੁਹਾਨੂੰ ਪੁੱਛੇ ਜਾਣਗੇ"
+ },
+ "pack.copied": {
+  "source": "8d525e5f158b9afe",
+  "text": "ਕਾਪੀ ਹੋ ਗਿਆ"
+ },
+ "pack.copy": {
+  "source": "e21f935f11d7e966",
+  "text": "ਕਾਪੀ ਕਰੋ"
+ },
+ "pack.copy_label": {
+  "source": "d43704e99ca056c4",
+  "text": "ਕਾਪੀ ਕਰੋ: {label}"
+ },
+ "pack.disclaimer": {
+  "source": "f43a41f6b8fffc6d",
+  "text": "ਸੁਵਿਧਾ AI ਦੁਆਰ ਤਿਆਰ ਕੀਤੀ ਗਈ ਤਿਆਰੀ ਸ਼ੀਟ। ਇਹ ਕੋਈ ਅਧਿਕਾਰਤ ਫਾਰਮ ਨਹੀਂ ਹੈ ਅਤੇ ਨਾ ਹੀ ਕੋਈ ਅਰਜ਼ੀ ਹੈ। ਇਸ 'ਤੇ ਕੁਝ ਵੀ ਸਰਕਾਰ ਨੂੰ ਨਹੀਂ ਭੇਜਿਆ ਗਿਆ ਹੈ।"
+ },
+ "pack.doc_have": {
+  "source": "47f5eaaad49f55d5",
+  "text": "ਇਹ ਤੁਹਾਡੇ ਕੋਲ ਹੈ"
+ },
+ "pack.doc_missing": {
+  "source": "6e67b1480ceb8937",
+  "text": "ਗਾਇਬ ਹੈ: ਅਪਪਲਾਈ ਕਰਨ ਤੋਂ ਪਹਿਲਾਂ ਇਸਨੂੰ ਪ੍ਰਾਪਤ ਕਰੋ"
+ },
+ "pack.doc_scanned": {
+  "source": "2512a5dd3165fb24",
+  "text": "ਇਸ ਡਿਵਾਈਸ 'ਤੇ ਜਾਂਚ ਕੀਤੀ ਗਈ"
+ },
+ "pack.doc_todo": {
+  "source": "6f8008abd85a3301",
+  "text": "ਅਜੇ ਤੱਕ ਨਹੀਂ ਦੇਖਿਆ ਗਿਆ"
+ },
+ "pack.docs_title": {
+  "source": "07458b624866cfc1",
+  "text": "ਨਾਲ ਲੈ ਜਾਣ ਵਾਲੇ ਦਸਤਾਵੇਜ਼"
+ },
+ "pack.fill_by_hand": {
+  "source": "22b4bc184dfff44f",
+  "text": "ਇਸਨੂੰ ਹੱਥ ਨਾਲ ਲਿਖੋ"
+ },
+ "pack.footer": {
+  "source": "dfe5011404890b3e",
+  "text": "ਸੁਵਿਧਾ AI (Suvidha AI) ਤਿਆਰੀ ਕਰਨ ਵਿੱਚ ਤੁਹਾਡੀ ਮਦਦ ਕਰਦਾ ਹੈ। ਇਹ UIDAI ਜਾਂ ਕਿਸੇ ਸਰਕਾਰੀ ਸਿਸਟਮ ਨਾਲ ਦਸਤਾਵੇਜ਼ਾਂ ਦੀ ਜਾਂਚ ਨਹੀਂ ਕਰਦਾ, ਅਤੇ ਇਹ ਤੁਹਾਨੂੰ ਅਰਜ਼ੀ ਦਾ ਨਤੀਜਾ ਨਹੀਂ ਦੱਸ ਸਕਦਾ।"
+ },
+ "pack.id_note": {
+  "source": "b7d6c53f21fb633b",
+  "text": "ਅਸੀਂ ਸਿਰਫ਼ ਆਖਰੀ 4 ਅੱਖਰ ਰੱਖਦੇ ਹਾਂ। ਅਸਲ ਦਸਤਾਵੇਜ਼ ਤੋਂ ਪੂਰਾ ਨੰਬਰ ਕਾਪੀ ਕਰੋ।"
+ },
+ "pack.intro": {
+  "source": "d27f80c27874a8e2",
+  "text": "ਸਭ ਕੁਝ ਇੱਕੋ ਥਾਂ 'ਤੇ, ਇਸ ਡਿਵਾਈਸ 'ਤੇ ਤਿਆਰ ਕੀਤਾ ਗਿਆ ਹੈ। ਇਸਦਾ ਪ੍ਰਿੰਟ ਲਓ ਜਾਂ ਇਸਨੂੰ PDF ਵਜੋਂ ਸੇਵ ਕਰੋ, ਅਤੇ ਅਧਿਕਾਰਤ ਫਾਰਮ ਭਰਨ ਵੇਲੇ ਇਸਨੂੰ ਆਪਣੇ ਕੋਲ ਰੱਖੋ।"
+ },
+ "pack.listen": {
+  "source": "225d29f6201e1a63",
+  "text": "ਸੁਣੋ"
+ },
+ "pack.made_on": {
+  "source": "d00fb6eae00e74e2",
+  "text": "{date} ਨੂੰ ਤਿਆਰ ਕੀਤਾ ਗਿਆ"
+ },
+ "pack.next": {
+  "source": "46cfac97bf2b9408",
+  "text": "ਅਪਲਾਈ ਕਰਨ ਲਈ ਜਾਓ"
+ },
+ "pack.print": {
+  "source": "24d7db5d48307f88",
+  "text": "ਪ੍ਰਿੰਟ ਕਰੋ ਜਾਂ PDF ਵਜੋਂ ਸੇਵ ਕਰੋ"
+ },
+ "pack.step_generic_1": {
+  "source": "c401d74b15371cbc",
+  "text": "ਸਕੀਮ ਦੇ ਅਧਿਕਾਰਤ ਪੋਰਟਲ 'ਤੇ ਜਾਓ, ਜਾਂ ਇਸ ਸ਼ੀਟ ਅਤੇ ਆਪਣੇ ਦਸਤਾਵੇਜ਼ਾਂ ਨਾਲ ਆਪਣੇ ਨਜ਼ਦੀਕੀ CSC (ਕਾਮਨ ਸਰਵਿਸ ਸੈਂਟਰ) 'ਤੇ ਜਾਓ।"
+ },
+ "pack.step_generic_2": {
+  "source": "b302ec1407d6966c",
+  "text": "ਇਸ ਸ਼ੀਟ 'ਤੇ ਦਿੱਤੇ ਵੇਰਵਿਆਂ ਨਾਲ ਅਧਿਕਾਰਤ ਫਾਰਮ ਭਰੋ। ਨਾਮ ਅਤੇ ਨੰਬਰ ਬਿਲਕੁਲ ਉਸੇ ਤਰ੍ਹਾਂ ਦਰਜ ਕਰੋ ਜਿਵੇਂ ਤੁਹਾਡੇ ਦਸਤਾਵੇਜ਼ਾਂ ਵਿੱਚ ਹਨ।"
+ },
+ "pack.step_generic_3": {
+  "source": "77e75d088b3ff923",
+  "text": "ਉੱਥੇ ਫਾਰਮ ਜਮ੍ਹਾਂ ਕਰੋ, ਅਤੇ ਪ੍ਰਾਪਤ ਹੋਇਆ ਅਰਜ਼ੀ ਜਾਂ ਸਵੀਕ੍ਰਿਤੀ (acknowledgement) ਨੰਬਰ ਨੋਟ ਕਰ ਲਓ।"
+ },
+ "pack.steps_title": {
+  "source": "7054895248c3d891",
+  "text": "ਅਪਲਾਈ ਕਰਨ ਦੇ ਪੜਾਅ"
+ },
+ "pack.tips_title": {
+  "source": "3a109a9238c01497",
+  "text": "ਇਹਨਾਂ ਰੱਦ ਹੋਣ ਵਾਲੇ ਕਾਰਨਾਂ ਤੋਂ ਬਚੋ"
+ },
+ "pack.title": {
+  "source": "4bd87e9426a16d31",
+  "text": "ਤੁਹਾਡਾ ਐਪਲੀਕੇਸ਼ਨ ਪੈਕ"
+ },
+ "profile.intro": {
+  "source": "d525265b1154c03b",
+  "text": "ਸਿਰਫ਼ ਉਹੀ ਜੋ ਇਸ ਯੋਜਨਾ ਦੇ ਨਿਯਮਾਂ ਨੂੰ ਚਾਹੀਦਾ ਹੈ। ਤੁਹਾਡੇ ਦਸਤਾਵੇਜ਼ਾਂ ਤੋਂ ਤਸਦੀਕ ਕੀਤੇ ਵੇਰਵੇ ਪਹਿਲਾਂ ਹੀ ਭਰੇ ਹੋਏ ਹਨ।"
+ },
+ "profile.none": {
+  "source": "e25d57d0b254659f",
+  "text": "ਯੋਗਤਾ ਦੀ ਜਾਂਚ ਲਈ ਇਸ ਯੋਜਨਾ ਨੂੰ ਕਿਸੇ ਨਿੱਜੀ ਵੇਰਵੇ ਦੀ ਲੋੜ ਨਹੀਂ ਹੈ।"
+ },
+ "profile.sent_note": {
+  "source": "14ab9df75f254cfd",
+  "text": "ਨਿਯਮਾਂ ਦੀ ਜਾਂਚ ਕਰਨ ਲਈ ਸਿਰਫ਼ ਇਸ ਪੰਨੇ ਦੇ ਜਵਾਬ ਸਾਡੇ ਸਰਵਰ ਨੂੰ ਭੇਜੇ ਜਾਂਦੇ ਹਨ। ਉਹ ਉੱਥੇ ਸਟੋਰ ਨਹੀਂ ਕੀਤੇ ਜਾਂਦੇ।"
+ },
+ "profile.title": {
+  "source": "c0bcd4c0f8e70784",
+  "text": "ਤੁਹਾਡਾ ਵੇਰਵਾ"
+ },
+ "questions.declarations_body": {
+  "source": "c93e6277c85ff0ea",
+  "text": "ਉਸ ਹਰ ਹਾਲਤ 'ਤੇ ਨਿਸ਼ਾਨ ਲਗਾਓ ਜੋ ਤੁਹਾਡੇ ਲਈ ਲਾਗੂ ਹੁੰਦੀ ਹੈ। ਅਧਿਕਾਰਤ ਫਾਰਮ ਵਿੱਚ ਤੁਹਾਨੂੰ ਇਨ੍ਹਾਂ ਦਾ ਐਲਾਨ ਕਰਨ ਲਈ ਕਿਹਾ ਜਾਵੇਗਾ।"
+ },
+ "questions.declarations_title": {
+  "source": "85b3df9849fd7817",
+  "text": "ਯੋਜਨਾ ਦੀਆਂ ਸ਼ਰਤਾਂ"
+ },
+ "questions.group_default": {
+  "source": "00fcfc375119aa6d",
+  "text": "ਵਾਧੂ ਵੇਰਵੇ"
+ },
+ "questions.intro": {
+  "source": "efc5cafd53fd85bc",
+  "text": "ਅਧਿਕਾਰਤ ਫਾਰਮ ਵਿੱਚ ਆਮ ਤੌਰ 'ਤੇ ਇਹ ਪੁੱਛਿਆ ਜਾਂਦਾ ਹੈ। ਇਹਨਾਂ ਦਾ ਜਵਾਬ ਹੁਣੇ ਦਿਓ, ਤਾਂ ਜੋ ਇਹ ਤੁਹਾਡੀ ਉੱਤਰ ਸੂਚੀ 'ਤੇ ਤਿਆਰ ਹੋਣ।"
+ },
+ "questions.next": {
+  "source": "aff0766a5290e117",
+  "text": "ਸਮੀਖਿਆ"
+ },
+ "questions.none": {
+  "source": "927f2057f35ac160",
+  "text": "ਇਸ ਯੋਜਨਾ ਲਈ ਕੋਈ ਵਾਧੂ ਸਵਾਲ ਨਹੀਂ ਹਨ।"
+ },
+ "questions.private": {
+  "source": "c991593ea7eadd31",
+  "text": "ਇਹ ਜਵਾਬ ਇਸ ਡਿਵਾਈਸ 'ਤੇ ਹੀ ਰਹਿੰਦੇ ਹਨ। ਅਸੀਂ ਸਿਰਫ਼ ਇਹ ਗਿਣਦੇ ਹਾਂ ਕਿ ਤੁਸੀਂ ਕਿੰਨੇ ਜਵਾਬ ਦਿੱਤੇ ਹਨ।"
+ },
+ "questions.title": {
+  "source": "07d2b815f9e3e1b2",
+  "text": "ਇਸ ਯੋਜਨਾ ਲਈ ਸਵਾਲ"
+ },
+ "readiness.failed": {
+  "source": "cd46aa308ce6c211",
+  "text": "ਅਸੀਂ ਇਸ ਸਮੇਂ ਸਕੀਮ ਦੇ ਨਿਯਮਾਂ ਦੀ ਜਾਂਚ ਨਹੀਂ ਕਰ ਸਕੇ। ਤੁਸੀਂ ਜਾਰੀ ਰੱਖ ਸਕਦੇ ਹੋ, ਅਤੇ ਜਾਂਚ ਦੁਬਾਰਾ ਚੱਲੇਗੀ।"
+ },
+ "readiness.invalid": {
+  "source": "e1ae03d1f923f61f",
+  "text": "ਤੁਹਾਡਾ ਇੱਕ ਵੇਰਵਾ ਅਜਿਹੇ ਰੂਪ ਵਿੱਚ ਨਹੀਂ ਹੈ ਜਿਸਦੀ ਅਸੀਂ ਜਾਂਚ ਕਰ ਸਕੀਏ। \"ਤੁਹਾਡੇ ਵੇਰਵੇ\" ਕਦਮ ਵਿੱਚ ਨੰਬਰਾਂ ਨੂੰ ਦੇਖੋ।"
+ },
+ "readiness.loading": {
+  "source": "90b38d3671da9c44",
+  "text": "ਸਕੀਮ ਦੇ ਨਿਯਮਾਂ ਦੀ ਜਾਂਚ ਕੀਤੀ ਜਾ ਰਹੀ ਹੈ..."
+ },
+ "review.consistency_body": {
+  "source": "48d479ebff119a40",
+  "text": "ਇਸ ਡਿਵਾਈਸ 'ਤੇ ਤੁਲਨਾ ਕੀਤੀ ਗਈ: ਨਾਮ, ਜਨਮ ਮਿਤੀ ਅਤੇ ਰਾਜ। ਅੰਤਰ ਹੋਣਾ ਰੱਦ ਹੋਣ ਦਾ ਇੱਕ ਆਮ ਕਾਰਨ ਹੈ।"
+ },
+ "review.consistency_none": {
+  "source": "c868adb8e33fcad7",
+  "text": "ਤੁਲਨਾ ਕਰਨ ਲਈ ਅਜੇ ਕੁਝ ਨਹੀਂ ਹੈ। ਇਹ ਦੇਖਣ ਲਈ ਘੱਟੋ-ਘੱਟ ਦੋ ਦਸਤਾਵੇਜ਼ਾਂ ਦੀ ਜਾਂਚ ਕਰੋ ਕਿ ਕੀ ਉਹ ਮੇਲ ਖਾਂਦੇ ਹਨ।"
+ },
+ "review.consistency_title": {
+  "source": "b7b72f96be3d1be0",
+  "text": "ਕੀ ਤੁਹਾਡੇ ਦਸਤਾਵੇਜ਼ ਮੇਲ ਖਾਂਦੇ ਹਨ?"
+ },
+ "review.consistent": {
+  "source": "fa23f9a5f235e767",
+  "text": "ਇੱਕਸਾਰ: ਤੁਹਾਡੇ ਜਾਂਚੇ ਗਏ ਦਸਤਾਵੇਜ਼ਾਂ ਵਿੱਚ ਕੋਈ ਅੰਤਰ ਨਹੀਂ ਮਿਲਿਆ।"
+ },
+ "review.how_to_fix": {
+  "source": "4d6eda9406ae87ab",
+  "text": "ਇਸਨੂੰ ਕਿਵੇਂ ਠੀਕ ਕਰਨਾ ਹੈ:"
+ },
+ "review.intro": {
+  "source": "912853ba11439d4a",
+  "text": "ਕਿਹੜੀ ਚੀਜ਼ ਤਿਆਰ ਹੈ, ਕਿਹੜੀ ਅਜੇ ਬਾਕੀ ਹੈ, ਅਤੇ ਇਸਨੂੰ ਕਿਵੇਂ ਠીਕ ਕਰਨਾ ਹੈ।"
+ },
+ "review.kind_declaration": {
+  "source": "81c0334dd0d75ce3",
+  "text": "ਸ਼ਰਤਾਂ ਦੀ ਪੁਸ਼ਟੀ ਨਹੀਂ ਹੋਈ"
+ },
+ "review.kind_document": {
+  "source": "b4e929d8bcfe0418",
+  "text": "ਦਸਤਾਵੇਜ਼"
+ },
+ "review.kind_eligibility": {
+  "source": "dfa9dfa5cad2d8f9",
+  "text": "ਯੋਗਤਾ"
+ },
+ "review.kind_profile": {
+  "source": "077f0687244fc872",
+  "text": "ਵੇਰਵੇ ਜੋ ਅਸੀਂ ਨਹੀਂ ਜਾਣਦੇ"
+ },
+ "review.kind_question": {
+  "source": "b859e6409f71d9b9",
+  "text": "ਅਨਉੱਤਰਿਤ ਸਵਾਲ"
+ },
+ "review.level_almost": {
+  "source": "a0d7615daae97172",
+  "text": "ਲਗਭਗ ਤਿਆਰ"
+ },
+ "review.level_not_eligible": {
+  "source": "38948e6931fe5676",
+  "text": "ਸ਼ਾਇਦ ਤੁਸੀਂ ਯੋਗ ਨਹੀਂ ਹੋ"
+ },
+ "review.level_not_ready": {
+  "source": "5e80a4084fe6cd24",
+  "text": "ਅਜੇ ਤਿਆਰ ਨਹੀਂ"
+ },
+ "review.level_ready": {
+  "source": "641ebfd44ac403e0",
+  "text": "ਤੁਸੀਂ ਅਪਲਾਈ ਕਰਨ ਲਈ ਤਿਆਰ ਹੋ"
+ },
+ "review.next": {
+  "source": "18d9b4362e20b93b",
+  "text": "ਮੇਰਾ ਅਰਜ਼ੀ ਪੈਕ ਬਣਾਓ"
+ },
+ "review.no_issues": {
+  "source": "c60fde641abfa4e3",
+  "text": "ਕੁਝ ਵੀ ਖੁੱਲ੍ਹਾ ਨਹੀਂ ਹੈ। ਤੁਹਾਡਾ ਪੈਕ ਤਿਆਰ ਹੈ।"
+ },
+ "review.part_details": {
+  "source": "45989de49fb7f66d",
+  "text": "ਵੇਰਵੇ"
+ },
+ "review.part_documents": {
+  "source": "b4e929d8bcfe0418",
+  "text": "ਦਸਤਾਵੇਜ਼"
+ },
+ "review.part_eligibility": {
+  "source": "dfa9dfa5cad2d8f9",
+  "text": "ਯੋਗਤਾ"
+ },
+ "review.score_label": {
+  "source": "ee40e34d343210c1",
+  "text": "ਤਿਆਰੀ: 100 ਵਿੱਚੋਂ {score}"
+ },
+ "review.score_note": {
+  "source": "788591f0f528a98d",
+  "text": "ਸਕੋਰ ਦਰਸਾਉਂਦਾ ਹੈ ਕਿ ਤੁਸੀਂ ਕਿੰਨੇ ਤਿਆਰ ਹੋ। ਇਹ ਕੋਈ ਫੈਸਲਾ ਨਹੀਂ ਹੈ, ਅਤੇ ਇਹ ਸਾਬਤ ਨਹੀਂ ਕਰਦਾ ਕਿ ਕੋਈ ਦਸਤਾਵੇਜ਼ ਅਸਲੀ ਹੈ।"
+ },
+ "review.title": {
+  "source": "7dfe8ea54afbf5b8",
+  "text": "ਅਪਲਾਈ ਕਰਨ ਤੋਂ ਪਹਿਲਾਂ ਸਮੀਖਿਆ ਕਰੋ"
+ },
+ "step.consent": {
+  "source": "d2a7115d0455956b",
+  "text": "ਤੁਹਾਡੀ ਗੋਪਨੀਯਤਾ"
+ },
+ "step.documents": {
+  "source": "b4e929d8bcfe0418",
+  "text": "ਦਸਤਾਵੇਜ਼"
+ },
+ "step.eligibility": {
+  "source": "dfa9dfa5cad2d8f9",
+  "text": "ਯੋਗਤਾ"
+ },
+ "step.handoff": {
+  "source": "31e392d1c0378bec",
+  "text": "ਅਰਜ਼ੀ ਦਿਓ"
+ },
+ "step.pack": {
+  "source": "6967966fa386fc68",
+  "text": "ਅਰਜ਼ੀ ਪੈਕ"
+ },
+ "step.profile": {
+  "source": "c0bcd4c0f8e70784",
+  "text": "ਤੁਹਾਡਾ ਵੇਰਵਾ"
+ },
+ "step.questions": {
+  "source": "e85d588cb25c0349",
+  "text": "ਸਕੀਮ ਦੇ ਸਵਾਲ"
+ },
+ "step.review": {
+  "source": "aff0766a5290e117",
+  "text": "ਸਮੀਖਿਆ"
+ },
+ "tracker.delete_all": {
+  "source": "978111835dfadd7a",
+  "text": "ਸਾਰੇ ਮਿਟਾਓ"
+ },
+ "tracker.delete_one": {
+  "source": "a605e720350617ff",
+  "text": "{name} ਲਈ ਨੋਟ ਮਿਟਾਓ"
+ },
+ "tracker.intro": {
+  "source": "6e7df67bafd6aa23",
+  "text": "ਚੋਣਵਾਂ। ਜਦੋਂ ਤੱਕ ਤੁਸੀਂ ਇਸਨੂੰ ਮਿਟਾਉਂਦੇ ਨਹੀਂ, ਇਹ ਸਿਰਫ਼ ਇਸ ਡਿਵਾਈਸ 'ਤੇ ਸੁਰੱਖਿਅਤ ਰਹਿੰਦਾ ਹੈ: ਸਕੀਮ, ਅੱਜ ਦੀ ਮਿਤੀ, ਸਥਿਤੀ ਅਤੇ ਤੁਹਾਡਾ ਦਰਜ ਕੀਤਾ ਰੈਫ਼ਰੈਂਸ ਨੰਬਰ। ਵੱਧ ਤੋਂ ਵੱਧ {limit} ਅਰਜ਼ੀਆਂ।"
+ },
+ "tracker.reference": {
+  "source": "533a9f2781eb8501",
+  "text": "ਰੈਫ਼ਰੈਂਸ ਜਾਂ ਪ੍ਰਵਾਨਗੀ ਨੰਬਰ (ਚੋਣਵਾਂ)"
+ },
+ "tracker.reference_short": {
+  "source": "6c205d570cce4199",
+  "text": "ਰੈਫ਼ਰੈਂਸ: {reference}"
+ },
+ "tracker.save": {
+  "source": "73db195c30148a6b",
+  "text": "ਇਸ ਡਿਵਾਈਸ 'ਤੇ ਸੁਰੱਖਿਅਤ ਕਰੋ"
+ },
+ "tracker.saved_title": {
+  "source": "ade5400f2170d79f",
+  "text": "ਇਸ ਡਿਵਾਈਸ 'ਤੇ ਸੁਰੱਖਿਅਤ ਹੈ"
+ },
+ "tracker.status": {
+  "source": "920e413c7d411b61",
+  "text": "ਸਥਿਤੀ"
+ },
+ "tracker.status_approved": {
+  "source": "87b42e40c2a290e0",
+  "text": "ਮਨਜ਼ੂਰ ਹੋ ਗਿਆ"
+ },
+ "tracker.status_docs_pending": {
+  "source": "df8634142b2da85b",
+  "text": "ਦਸਤਾਵੇਜ਼ ਬਾਕੀ ਹਨ"
+ },
+ "tracker.status_preparing": {
+  "source": "cf1aa6cc5951b3f4",
+  "text": "ਤਿਆਰ ਕੀਤਾ ਜਾ ਰਿਹਾ ਹੈ"
+ },
+ "tracker.status_rejected": {
+  "source": "aea4a04a80426ed8",
+  "text": "ਰੱਦ ਕਰ ਦਿੱਤਾ ਗਿਆ"
+ },
+ "tracker.status_submitted": {
+  "source": "64900440a8c9a5ed",
+  "text": "ਜਮ੍ਹਾਂ ਕਰਵਾ ਦਿੱਤਾ ਗਿਆ ਹੈ"
+ },
+ "tracker.status_under_review": {
+  "source": "9e8a3b648cf75788",
+  "text": "ਵਿਚਾਰਧੀਨ ਹੈ"
+ },
+ "tracker.sync_done": {
+  "source": "de0e217a0b85d1b2",
+  "text": "ਤੁਹਾਡੇ ਖਾਤੇ ਵਿੱਚ ਸੁਰੱਖਿਅਤ ਕਰ ਦਿੱਤਾ ਗਿਆ ਹੈ।"
+ },
+ "tracker.sync_failed": {
+  "source": "7d90597265198c97",
+  "text": "ਤੁਹਾਡੇ ਖਾਤੇ ਵਿੱਚ ਸੁਰੱਖਿਅਤ ਨਹੀਂ ਕੀਤਾ ਜਾ ਸਕਿਆ। ਤੁਹਾਡੇ ਇਸ ਡਿਵਾਈਸ ਦਾ ਨੋਟ ਸੁਰੱਖਿਅਤ ਹੈ।"
+ },
+ "tracker.sync_optin": {
+  "source": "5b6ff7e6c9a456c6",
+  "text": "ਮੇਰੇ ਖਾਤੇ ਵਿੱਚ ਵੀ ਸੁਰੱਖਿਅਤ ਕਰੋ: ਸਿਰਫ਼ ਸਕੀਮ ਅਤੇ ਸਥਿਤੀ। ਰੈਫ਼ਰੈਂਸ ਨੰਬਰ ਇਸ ਡਿਵਾਈਸ 'ਤੇ ਹੀ ਰਹਿੰਦਾ ਹੈ।"
+ },
+ "tracker.sync_partial": {
+  "source": "5d25666bf8a723ee",
+  "text": "ਅਰਜ਼ੀ ਤੁਹਾਡੇ ਖਾਤੇ ਵਿੱਚ ਹੈ, ਪਰ ਉੱਥੇ ਸਥਿਤੀ ਨੂੰ ਇਸ ਵਿੱਚ ਬਦਲਿਆ ਨਹੀਂ ਜਾ ਸਕਿਆ। ਤੁਹਾਡੇ ਇਸ ਡਿਵਾਈਸ ਵਾਲੇ ਨੋਟ ਵਿੱਚ ਇਹ ਮੌਜੂਦ ਹੈ।"
+ },
+ "tracker.title": {
+  "source": "b97355e1d5d6e77f",
+  "text": "ਇਸ ਅਰਜ਼ੀ ਨੂੰ ਨੋਟ ਕਰਕੇ ਰੱਖੋ"
+ },
+ "where.aadhaar": {
+  "source": "11a8898b74382334",
+  "text": "ਆਧਾਰ ਕੇਂਦਰ ਜਾਂ ਪੋਸਟ ਆਫ਼ਿਸ"
+ },
+ "where.age": {
+  "source": "3c334265a7135475",
+  "text": "ਗ੍ਰਾਮ ਪੰਚਾਇਤ ਜਾਂ ਨਗਰ ਪਾਲਿਕਾ ਦਫ਼ਤਰ"
+ },
+ "where.bonafide": {
+  "source": "9b1815b46f9426de",
+  "text": "ਆਪਣੇ ਕਾਲਜ ਦੇ ਪ੍ਰਸ਼ਾਸਨ ਤੋਂ"
+ },
+ "where.business_reg": {
+  "source": "ac6a9365dbe60077",
+  "text": "udyamregistration.gov.in 'ਤੇ"
+ },
+ "where.default": {
+  "source": "125a1b4eb21f38fb",
+  "text": "ਸਭ ਤੋਂ ਨਜ਼ਦੀਕੀ ਸਰਕਾਰੀ ਦਫ਼ਤਰ ਜਾਂ ਸੀ.ਐੱਸ.ਸੀ. (CSC)"
+ },
+ "where.income": {
+  "source": "e2050a36091a2c09",
+  "text": "ਤਹਿਸੀਲ ਦਫ਼ਤਰ"
+ },
+ "where.khasra": {
+  "source": "42f2e8b0af96fd3e",
+  "text": "ਪਟਵਾਰੀ (ਤਲਾਠੀ) ਦਫ਼ਤਰ ਜਾਂ ਤਹਿਸੀਲ ਦਫ਼ਤਰ"
+ },
+ "where.marksheet": {
+  "source": "ba3b830915665772",
+  "text": "ਆਪਣੇ ਸਕੂਲ ਜਾਂ ਕਾਲਜ ਤੋਂ"
+ },
+ "where.marriage": {
+  "source": "e2050a36091a2c09",
+  "text": "ਤਹਿਸੀਲ ਦਫ਼ਤਰ"
+ },
+ "where.mobile": {
+  "source": "b09297498e1dd5f4",
+  "text": "ਆਧਾਰ ਕੇਂਦਰ, ਆਪਣੇ ਮੋਬਾਈਲ ਨੰਬਰ ਨੂੰ ਆਧਾਰ ਨਾਲ ਲਿੰਕ ਕਰਨ ਲਈ"
+ },
+ "where.pan": {
+  "source": "558c21b105f6c516",
+  "text": "ਪ੍ਰੋਟੀਅਨ (NSDL) ਵੈੱਬਸਾਈਟ ਜਾਂ ਪੋਸਟ ਆਫ਼ਿਸ"
+ },
+ "where.passbook": {
+  "source": "5a4b663e0906b194",
+  "text": "ਸਭ ਤੋਂ ਨਜ਼ਦੀਕੀ ਬੈਂਕ ਸ਼ਾਖਾ"
+ },
+ "where.photo": {
+  "source": "8b0ad359e49c0ec6",
+  "text": "ਸਭ ਤੋਂ ਨਜ਼ਦੀਕੀ ਫੋਟੋ ਸਟুਡੀਓ"
+ }
+}

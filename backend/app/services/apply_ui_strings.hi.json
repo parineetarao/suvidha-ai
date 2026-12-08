@@ -1,0 +1,926 @@
+{
+ "app.principle": {
+  "source": "890d61e587343a36",
+  "text": "हम आपकी तैयारी में मदद करते हैं। आप स्वयं आधिकारिक पोर्टल या CSC पर आवेदन करते हैं। सुविधा AI कभी भी आवेदन नहीं भेजता।"
+ },
+ "app.title": {
+  "source": "5477ffdfbe732cb1",
+  "text": "आवेदन तैयारी"
+ },
+ "clear.body": {
+  "source": "a967227be36541c3",
+  "text": "यह आपके विवरण, उत्तर और इस टैब में तैयार की गई सभी योजनाओं के दस्तावेज़ परिणाम इस डिवाइस से हटा देता है। इसे वापस नहीं किया जा सकता।"
+ },
+ "clear.button": {
+  "source": "a1e1d53e48888173",
+  "text": "मेरे डेटा को साफ़ करें"
+ },
+ "clear.cancel": {
+  "source": "891e641daf26cb35",
+  "text": "मेरा डेटा रखें"
+ },
+ "clear.confirm": {
+  "source": "a1e1d53e48888173",
+  "text": "मेरे डेटा को साफ़ करें"
+ },
+ "clear.title": {
+  "source": "e57dc36d33bead63",
+  "text": "क्या आपने दर्ज किया सब कुछ साफ़ करें?"
+ },
+ "clear.tracker_too": {
+  "source": "0a5d467e5612b852",
+  "text": "इस डिवाइस पर सहेजे गए आवेदन नोट्स भी हटाएँ"
+ },
+ "consent.accept": {
+  "source": "8b3cd3219166533b",
+  "text": "मैं समझता हूँ, तैयारी शुरू करें"
+ },
+ "consent.expiry": {
+  "source": "4ec1e447dde09983",
+  "text": "आपका दर्ज किया गया डेटा केवल इस ब्राउज़र टैब में रखा जाता है। टैब बंद करने पर, 30 मिनट बिना उपयोग के बाद, या \"मेरे डेटा को साफ़ करें\" दबाने पर यह मिट जाता है।"
+ },
+ "consent.intro": {
+  "source": "078ec2d9096c1cc4",
+  "text": "यह एक तैयारी उपकरण है। यह आपको सही दस्तावेज़ और जानकारी इकट्ठा करने में मदद करता है, ताकि आप आधिकारिक पोर्टल या CSC पर आवेदन कर सकें। यह सरकारी सेवा नहीं है और यह कुछ भी जमा नहीं करता।"
+ },
+ "consent.no_authority": {
+  "source": "5181715bd76fef83",
+  "text": "हम आपके दस्तावेज़ों को UIDAI या किसी सरकारी प्रणाली से नहीं जाँचते। \"फ़ॉर्मेट वैध दिखता है\" जैसा परिणाम केवल यह दर्शाता है कि संख्या का स्वरूप सही है। यह दस्तावेज़ की वास्तविकता सिद्ध नहीं करता।"
+ },
+ "consent.not_stored": {
+  "source": "677c799c5256bd0a",
+  "text": "हमारा सर्वर इनका उपयोग परिणाम निकालने के लिए करता है और इन्हें संग्रहीत नहीं करता। प्रत्येक दस्तावेज़ के लिए केवल 0 से 100 तक का स्कोर प्राप्त होता है।"
+ },
+ "consent.search_note": {
+  "source": "8d3a7370ae930f72",
+  "text": "खोज के लिए अलग नियम: खोज पृष्ठों पर आप जो टाइप या बोलते हैं, उसे समझने के लिए AI सेवाओं (Google Gemini और Groq) को भेजा जाता है। वहाँ कभी भी कोई पहचान संख्या न डालें। इस तैयारी उपकरण से कुछ भी उन्हें नहीं भेजा जाता।"
+ },
+ "consent.sent_body": {
+  "source": "3b1661bf0504fb4c",
+  "text": "केवल वही जो इस योजना की पात्रता नियमों की जाँच के लिए आवश्यक है:"
+ },
+ "consent.sent_language": {
+  "source": "beed0d967596d7b4",
+  "text": "आपकी भाषा"
+ },
+ "consent.sent_language_why": {
+  "source": "46121ff685cbeec0",
+  "text": "आपकी भाषा में उत्तर देने के लिए।"
+ },
+ "consent.sent_none": {
+  "source": "7d8fdba53abe148b",
+  "text": "इस योजना के पात्रता जाँच के लिए कोई व्यक्तिगत विवरण आवश्यक नहीं है। हम प्रत्येक दस्तावेज़ के लिए 0 से 100 तक का स्कोर और आपने किन प्रश्नों के उत्तर दिए, भेजते हैं, लेकिन उत्तर नहीं।"
+ },
+ "consent.sent_optional": {
+  "source": "930b810717400cea",
+  "text": "जहाँ विकल्प उपलब्ध हो, आप \"कहना नहीं चाहते\" चुन सकते हैं। तब वह विवरण नहीं भेजा जाएगा, और हम आपको स्वयं उस नियम की जाँच करने को कहेंगे।"
+ },
+ "consent.sent_scheme": {
+  "source": "24289ab20b7ef38c",
+  "text": "इस योजना का कोड"
+ },
+ "consent.sent_scheme_why": {
+  "source": "ba3c37796ed62b6e",
+  "text": "इसकी चेकलिस्ट और नियम लोड करने के लिए।"
+ },
+ "consent.sent_title": {
+  "source": "6ee454acf858381f",
+  "text": "हमारे सर्वर पर भेजा गया"
+ },
+ "consent.stays_body": {
+  "source": "6e8467a7d22613ea",
+  "text": "आपके दस्तावेज़ आपके ब्राउज़र में पढ़े जाते हैं। ये कभी इस डिवाइस से बाहर नहीं जाते:"
+ },
+ "consent.stays_title": {
+  "source": "e654fc084135bbda",
+  "text": "डिवाइस पर रहता है, कभी नहीं भेजा जाता"
+ },
+ "consent.title": {
+  "source": "85ea565153f4ebc3",
+  "text": "शुरू करने से पहले: आपकी गोपनीयता"
+ },
+ "consistency.dob_mismatch": {
+  "source": "e92738d1e1440b58",
+  "text": "\"{a}\" और \"{b}\" पर जन्म तिथि अलग है।"
+ },
+ "consistency.dob_mismatch_fix": {
+  "source": "463908bb206713d1",
+  "text": "यदि दोनों आपके अपने दस्तावेज़ हैं, तो आवेदन करने से पहले गलत वाले को ठीक करवाएं। आधार केंद्र पर आधार अपडेट कराया जा सकता है।"
+ },
+ "consistency.name_mismatch": {
+  "source": "0fb444c7e8efb168",
+  "text": "\"{a}\" और \"{b}\" पर नाम अलग है।"
+ },
+ "consistency.name_mismatch_fix": {
+  "source": "3a4032fb802eb5c1",
+  "text": "यदि दोनों आपके अपने दस्तावेज हैं, तो किसी एक को ठीक करवाएं ताकि नाम मेल खाएं, या नाम-परिवर्तन का हलफनामा (एफिडेविट) या गजट अधिसूचना साथ रखें। फॉर्म पर आधार वाली वर्तनी (स्पेलिंग) का उपयोग करें।"
+ },
+ "consistency.name_variation": {
+  "source": "2088a9b4e8f60ad2",
+  "text": "\"{a}\" और \"{b}\" पर नाम की वर्तनी थोड़ी अलग है।"
+ },
+ "consistency.name_variation_fix": {
+  "source": "52d2d1e1601c6d57",
+  "text": "फॉर्म में अपना नाम वैसे ही दर्ज करें जैसे आपके आधार पर है। यदि बैंक पासबुक में अलग है, तो बैंक से इसे अपडेट करने के लिए कहें।"
+ },
+ "consistency.state_mismatch": {
+  "source": "20223c78412d0176",
+  "text": "\"{a}\" में उस राज्य का नाम है जो आपके विवरण में दिए गए राज्य से अलग है।"
+ },
+ "consistency.state_mismatch_fix": {
+  "source": "3ad3cb8fc1639d21",
+  "text": "सरकारी योजनाओं के लिए उसी राज्य के प्रमाण की आवश्यकता होती है। अपने विवरण को ठीक करें, या उस राज्य का निवास प्रमाण पत्र इस्तेमाल करें जहाँ आप रहते हैं।"
+ },
+ "csc.by_location": {
+  "source": "30cbc33ba1a5d9de",
+  "text": "मेरी लोकेशन का इस्तेमाल करें"
+ },
+ "csc.by_place": {
+  "source": "55bd26ab06d18d6c",
+  "text": "या कोई जगह चुनें"
+ },
+ "csc.denied": {
+  "source": "a89da284c14206ea",
+  "text": "लोकेशन साझा नहीं की गई थी। इसके बजाय अपना राज्य और जिला चुनें।"
+ },
+ "csc.distance": {
+  "source": "0f5d146e3720ddf6",
+  "text": "{km} किमी दूर"
+ },
+ "csc.district": {
+  "source": "a142e1de31f38134",
+  "text": "जिला या शहर (वैकल्पिक)"
+ },
+ "csc.failed": {
+  "source": "a27370d419ac1607",
+  "text": "हम अभी केंद्र नहीं ढूंढ पाए। कृपया थोड़ी देर में दोबारा कोशिश करें।"
+ },
+ "csc.intro": {
+  "source": "483ebbbd62de7aa1",
+  "text": "एक कॉमन सर्विस सेंटर (CSC) आमतौर पर थोड़ी सी फीस लेकर आपके साथ फॉर्म भर सकता है और जमा कर सकता है। अपना दस्तावेज़ सेट और मूल कागजात साथ ले जाएं।"
+ },
+ "csc.loading": {
+  "source": "6512aa0d7dd3fcbb",
+  "text": "केंद्र तलाशे जा रहे हैं..."
+ },
+ "csc.location_consent": {
+  "source": "8ff709de2019c80f",
+  "text": "यदि आप सहमति देते हैं, तो आसपास के केंद्र खोजने के लिए आपकी लोकेशन केवल एक बार पढ़ी जाती है और हमारे सर्वर पर भेजी जाती है। इसे इस डिवाइस पर या सर्वर पर सहेजा (सेव) नहीं जाता है।"
+ },
+ "csc.none": {
+  "source": "9777efac6e33c9c0",
+  "text": "यहाँ अभी किसी केंद्र की सूची नहीं है। अपनी ग्राम पंचायत में पूछें या भारत सरकार के सीएससी लोकेटर (CSC locator) पर खोजें।"
+ },
+ "csc.search": {
+  "source": "a758b37c8307efb4",
+  "text": "केंद्र ढूंढें"
+ },
+ "csc.state": {
+  "source": "a3b50c476732c740",
+  "text": "राज्य"
+ },
+ "csc.title": {
+  "source": "ccd411cb5f2e890e",
+  "text": "या किसी CSC पर आवेदन करें"
+ },
+ "csc.use_location": {
+  "source": "f8b480a21f01869a",
+  "text": "एक बार अनुमति दें और केंद्र ढूंढें"
+ },
+ "detail.account_holder_name": {
+  "source": "26597f8eb7eed74e",
+  "text": "बैंक खाता धारक का नाम"
+ },
+ "detail.bank_name": {
+  "source": "a5f8fdf1860573bc",
+  "text": "बैंक का नाम"
+ },
+ "detail.branch": {
+  "source": "13326df4115ce905",
+  "text": "बैंक की शाखा"
+ },
+ "detail.date_of_birth": {
+  "source": "eb4c4e239122d42d",
+  "text": "जन्म तिथि"
+ },
+ "detail.father_or_spouse_name": {
+  "source": "cbbda4d90f6d57b5",
+  "text": "पिता या पति का नाम"
+ },
+ "detail.full_name": {
+  "source": "273c144735bd928a",
+  "text": "पूरा नाम, जैसा कि आपके पहचान पत्र पर है"
+ },
+ "detail.ifsc": {
+  "source": "cf583c60fbdf5b5f",
+  "text": "आईएफएससी (IFSC) कोड"
+ },
+ "detail.land_owner_name": {
+  "source": "0c79b767b5c3f085",
+  "text": "जमीन मालिक का नाम"
+ },
+ "detail.pincode": {
+  "source": "63701dfdc6938693",
+  "text": "पिन कोड"
+ },
+ "docs.checked_as": {
+  "source": "3c239a1c9087fd55",
+  "text": "जाँच किया गया: {type}"
+ },
+ "docs.have": {
+  "source": "5fd94c6856f79da2",
+  "text": "मेरे पास है"
+ },
+ "docs.have_skip_check": {
+  "source": "fddc0e2cf9a24190",
+  "text": "मेरे पास है, जाँच छोड़ें"
+ },
+ "docs.have_unchecked": {
+  "source": "2683aeacf5f47933",
+  "text": "यहाँ जाँच नहीं की गई है। यदि आप चाहते हैं कि हम सामान्य समस्याओं की जाँच करें तो इसे स्कैन करें।"
+ },
+ "docs.intro": {
+  "source": "0ed69e48d062919d",
+  "text": "प्रत्येक दस्तावेज़ की फोटो लें, या फ़ाइल चुनें। हम इसे इस डिवाइस पर पढ़ते हैं और आपको बताते हैं कि क्या कोई चीज़ आपके आवेदन को अस्वीकृत कर सकती है।"
+ },
+ "docs.missing": {
+  "source": "d5390ede8fa07836",
+  "text": "मेरे पास यह नहीं है"
+ },
+ "docs.missing_note": {
+  "source": "df30f087f481b39d",
+  "text": "यह आपके सूची में गायब के रूप में रहेगा। आप आगे बढ़ सकते हैं और बाद में इसे जोड़ सकते हैं।"
+ },
+ "docs.none": {
+  "source": "4fc987c294eb5d89",
+  "text": "इस योजना में कोई दस्तावेज़ सूचीबद्ध नहीं है। आवेदन करने से पहले आधिकारिक पृष्ठ देखें।"
+ },
+ "docs.privacy": {
+  "source": "7ae642284502a8e7",
+  "text": "फ़ोटो आपके ब्राउज़र के भीतर पढ़ी जाती हैं और अपलोड या सहेजी नहीं जातीं। हम केवल पहचान संख्या के अंतिम 4 अक्षर रखते हैं।"
+ },
+ "docs.progress": {
+  "source": "950edc0aca241678",
+  "text": "{done} में से {total} दस्तावेज़ पूरे हुए"
+ },
+ "docs.scan": {
+  "source": "f0ddea1e610ceb3a",
+  "text": "इस दस्तावेज़ को स्कैन करें"
+ },
+ "docs.scan_again": {
+  "source": "3d04584dff38e94e",
+  "text": "फिर से स्कैन करें"
+ },
+ "docs.scan_kept": {
+  "source": "28b5f4dc6153934e",
+  "text": "यह दस्तावेज़ पहले जाँच किया गया था। फोटो और उसका टेक्स्ट संग्रहीत नहीं किया गया, इसलिए विवरण देखने के लिए इसे फिर से स्कैन करें।"
+ },
+ "docs.status_have": {
+  "source": "5fd94c6856f79da2",
+  "text": "मेरे पास है"
+ },
+ "docs.status_missing": {
+  "source": "6be36ca49ee85210",
+  "text": "गायब"
+ },
+ "docs.status_scanned": {
+  "source": "0efd92a335901ac9",
+  "text": "जाँच किया गया"
+ },
+ "docs.status_todo": {
+  "source": "100ec1bc78a4cc83",
+  "text": "करना है"
+ },
+ "docs.suggest_body": {
+  "source": "354abb87b00feb59",
+  "text": "प्रत्येक को पुष्टि करें। केवल वही जानकारी जो आप पुष्टि करेंगे, आपके विवरण और उत्तर पत्रक भरने में उपयोग होगी।"
+ },
+ "docs.suggest_differs": {
+  "source": "0a2b6d998151aa01",
+  "text": "जो आपके पास अभी है उससे अलग: {value}"
+ },
+ "docs.suggest_skip": {
+  "source": "d4fdd8f09e4bbfb2",
+  "text": "उपयोग न करें"
+ },
+ "docs.suggest_skipped": {
+  "source": "dccafe55abe3dd98",
+  "text": "उपयोग नहीं किया गया"
+ },
+ "docs.suggest_title": {
+  "source": "4b0794fc97541dfc",
+  "text": "दस्तावेज़ से ये विवरण उपयोग करें?"
+ },
+ "docs.suggest_use": {
+  "source": "b29199652039e749",
+  "text": "इसे उपयोग करें"
+ },
+ "docs.suggest_used": {
+  "source": "ae7d8dfac9ff5e0f",
+  "text": "उपयोग किया गया"
+ },
+ "docs.title": {
+  "source": "abf1de5a6e054d65",
+  "text": "अपने दस्तावेज़ों की जाँच करें"
+ },
+ "docs.where_title": {
+  "source": "7bc4d9a2803c9a0a",
+  "text": "इसे कहाँ से प्राप्त करें:"
+ },
+ "eligibility.based_on": {
+  "source": "2d106b2518ac9c95",
+  "text": "यह किस आधार पर है"
+ },
+ "eligibility.check": {
+  "source": "c4bdf1810f9dd912",
+  "text": "हम अभी नहीं बता सकते"
+ },
+ "eligibility.check_body": {
+  "source": "7c90bbb1fd5d1eab",
+  "text": "इस योजना के कुछ नियमों के लिए हमें अभी तक विवरण नहीं मिले हैं, या ऐसी शर्तें हैं जिन्हें केवल आप ही पुष्टि कर सकते हैं।"
+ },
+ "eligibility.continue_anyway": {
+  "source": "873567be309f124e",
+  "text": "फिर भी जारी रखें"
+ },
+ "eligibility.intro": {
+  "source": "7ce3c2f872b8ddd1",
+  "text": "आपकी खोज से अब तक जो जानकारी मिली है, उसके आधार पर पहली झलक। आप अगले चरणों में सब कुछ सुधार सकते हैं।"
+ },
+ "eligibility.likely": {
+  "source": "8ae6f81ad98473a1",
+  "text": "आप पात्र लगते हैं"
+ },
+ "eligibility.likely_body": {
+  "source": "0b5eef63b7aff376",
+  "text": "आपके द्वारा बताई गई कोई भी बात इस योजना के नियमों का उल्लंघन नहीं करती। योजना चलाने वाला कार्यालय निर्णय लेता है।"
+ },
+ "eligibility.no": {
+  "source": "38948e6931fe5676",
+  "text": "आप पात्र नहीं हो सकते"
+ },
+ "eligibility.no_body": {
+  "source": "4ea12ac9a861a00e",
+  "text": "आपके द्वारा बताई गई जानकारी के आधार पर, इस योजना का एक नियम पूरा नहीं हुआ है:"
+ },
+ "eligibility.no_facts_needed": {
+  "source": "77b6957e4729881a",
+  "text": "इस योजना में ऐसा कोई नियम नहीं है जिसे हम व्यक्तिगत विवरणों से जाँच सकें।"
+ },
+ "eligibility.nothing_known": {
+  "source": "3d020a9c60588e7e",
+  "text": "हमें अभी तक आपके बारे में कुछ नहीं पता। \"आपके विवरण\" चरण में केवल इस योजना के लिए आवश्यक जानकारी ही पूछी जाएगी।"
+ },
+ "eligibility.title": {
+  "source": "7d78e557b64e0eae",
+  "text": "क्या आप पात्र होने की संभावना रखते हैं?"
+ },
+ "eligibility.unknown_title": {
+  "source": "233a16e97161a67e",
+  "text": "अभी भी पता लगाना बाकी है"
+ },
+ "fact.age": {
+  "source": "fc244ab0ed81c83e",
+  "text": "आयु (वर्ष)"
+ },
+ "fact.annual_income": {
+  "source": "536343be80feb7b5",
+  "text": "परिवार की वार्षिक आय (रुपये)"
+ },
+ "fact.category": {
+  "source": "c8c72ad1140fe222",
+  "text": "सामाजिक वर्ग"
+ },
+ "fact.disability_percentage": {
+  "source": "ebd2cdd49bdbc790",
+  "text": "विकलांगता का प्रतिशत"
+ },
+ "fact.gender": {
+  "source": "a04630ef8bc3da8c",
+  "text": "लिंग"
+ },
+ "fact.state": {
+  "source": "a3b50c476732c740",
+  "text": "राज्य"
+ },
+ "field.choose": {
+  "source": "895ba517a993c95a",
+  "text": "चुनें..."
+ },
+ "field.personal": {
+  "source": "845f9286400f4269",
+  "text": "व्यक्तिगत"
+ },
+ "field.prefer_not": {
+  "source": "51fcc57e9bf9e07d",
+  "text": "बताना नहीं चाहते"
+ },
+ "field.sensitive": {
+  "source": "2c64c030d4952080",
+  "text": "संवेदनशील"
+ },
+ "field.why": {
+  "source": "f7845de9281bf673",
+  "text": "हम यह क्यों पूछते हैं:"
+ },
+ "flow.failed": {
+  "source": "db9e3331af78a8e0",
+  "text": "हम इस योजना को लोड नहीं कर सके। अपना कनेक्शन जांचें।"
+ },
+ "flow.language": {
+  "source": "a4fe65264ef7dbb3",
+  "text": "भाषा"
+ },
+ "flow.loading": {
+  "source": "e87ada5574c13db5",
+  "text": "योजना लोड हो रही है..."
+ },
+ "flow.no_scheme": {
+  "source": "2b710a28bcd06a76",
+  "text": "पहले योजना खोजें और उसे चुनें। फिर आप यहाँ अपना आवेदन तैयार कर सकते हैं।"
+ },
+ "flow.not_found": {
+  "source": "82b05807d3718d5b",
+  "text": "हम इस योजना को नहीं ढूँढ पाए। वापस जाएँ और खोज से एक योजना चुनें।"
+ },
+ "flow.retry": {
+  "source": "d8b8392e2c542950",
+  "text": "फिर से प्रयास करें"
+ },
+ "flow.step_of": {
+  "source": "e57e5f0a8c4a8581",
+  "text": "चरण {n} (कुल {total} में): {name}"
+ },
+ "flow.steps_label": {
+  "source": "f6e386dedb20215e",
+  "text": "तैयारी के चरण"
+ },
+ "handoff.intro": {
+  "source": "a1b3c5b7380deb8d",
+  "text": "आप आवेदन खुद जमा करते हैं। अपना दस्तावेज़ सेट खुला रखें या उसका प्रिंट अपने पास रखें।"
+ },
+ "handoff.lookalike": {
+  "source": "28188bff277cf862",
+  "text": "कुछ भी टाइप करने से पहले एड्रेस बार ज़रूर जांच लें। मिलते-जुलते (फर्जी) यूआरएल, जानकारी और पैसे चुराने के लिए सरकारी पन्नों की नकल करते हैं। पता वही होना चाहिए जो यहाँ दिखाया गया है।"
+ },
+ "handoff.no_portal": {
+  "source": "952916da82feb27a",
+  "text": "हमारे पास इस योजना के आवेदन पृष्ठ का कोई पुख्ता सरकारी पता नहीं है, इसलिए हम उसका लिंक नहीं दे रहे हैं। कृपया भारत सरकार की डायरेक्टरी 'माई-स्कीम' (myScheme) पर योजना खोजें या किसी सीएससी (CSC) से संपर्क करें।"
+ },
+ "handoff.open_myscheme": {
+  "source": "ca1911a12b518f0a",
+  "text": "myScheme खोलें"
+ },
+ "handoff.open_portal": {
+  "source": "9df692a30b8f55a8",
+  "text": "आधिकारिक पोर्टल खोलें"
+ },
+ "handoff.portal_document": {
+  "source": "e3c89fa92a06bd09",
+  "text": "यह लिंक ऑनलाइन फॉर्म नहीं, बल्कि नियमों वाला एक आधिकारिक दस्तावेज़ (PDF) खोलता है। वहां आवेदन करने का तरीका पढ़ें, या किसी सीएससी (CSC) पर पूछें।"
+ },
+ "handoff.portal_host": {
+  "source": "12c8c2de8e909526",
+  "text": "इस योजना की आधिकारिक वेबसाइट यह है:"
+ },
+ "handoff.portal_title": {
+  "source": "953560dc6d79c177",
+  "text": "आधिकारिक पोर्टल"
+ },
+ "handoff.title": {
+  "source": "231ff58ad97dc990",
+  "text": "आधिकारिक वेबसाइट पर आवेदन करें"
+ },
+ "handoff.we_do_not_submit": {
+  "source": "91fd77c92a8d7fda",
+  "text": "यह लिंक एक नए टैब में खुलेगा। हम आपकी कोई भी जानकारी उस वेबसाइट को नहीं भेजते हैं।"
+ },
+ "nav.back": {
+  "source": "76900f1bfd16c8d4",
+  "text": "वापस"
+ },
+ "nav.continue": {
+  "source": "31fbef162594de01",
+  "text": "जारी रखें"
+ },
+ "pack.answers_body": {
+  "source": "2541776668e54001",
+  "text": "प्रत्येक को आधिकारिक फॉर्म में कॉपी करें। आधिकारिक फॉर्म में एक ही चीज़ के लिए अलग-अलग शब्दों का इस्तेमाल किया जा सकता है।"
+ },
+ "pack.answers_official": {
+  "source": "4ff3082aa75a0449",
+  "text": "जहाँ हमें पता है, वहाँ {portal} के अनुसार लेबल दिखाए गए हैं।"
+ },
+ "pack.answers_title": {
+  "source": "0096b2b52988a1ae",
+  "text": "वह विवरण जो आपसे पूछे जाएंगे"
+ },
+ "pack.copied": {
+  "source": "8d525e5f158b9afe",
+  "text": "कॉपी हो गया"
+ },
+ "pack.copy": {
+  "source": "e21f935f11d7e966",
+  "text": "कॉपी करें"
+ },
+ "pack.copy_label": {
+  "source": "d43704e99ca056c4",
+  "text": "कॉपी करें: {label}"
+ },
+ "pack.disclaimer": {
+  "source": "f43a41f6b8fffc6d",
+  "text": "सुविधा AI द्वारा तैयार की गई तैयारी शीट। यह कोई आधिकारिक फॉर्म नहीं है और न ही कोई सबमिशन है। इसमें दी गई कोई भी जानकारी सरकार को नहीं भेजी गई है।"
+ },
+ "pack.doc_have": {
+  "source": "47f5eaaad49f55d5",
+  "text": "यह आपके पास है"
+ },
+ "pack.doc_missing": {
+  "source": "6e67b1480ceb8937",
+  "text": "गायब/नहीं है: आवेदन करने से पहले इसे प्राप्त करें"
+ },
+ "pack.doc_scanned": {
+  "source": "2512a5dd3165fb24",
+  "text": "इस डिवाइस पर जाँच की गई"
+ },
+ "pack.doc_todo": {
+  "source": "6f8008abd85a3301",
+  "text": "अभी नहीं देखा गया"
+ },
+ "pack.docs_title": {
+  "source": "07458b624866cfc1",
+  "text": "साथ ले जाने वाले दस्तावेज़"
+ },
+ "pack.fill_by_hand": {
+  "source": "22b4bc184dfff44f",
+  "text": "इसे हाथ से लिखें"
+ },
+ "pack.footer": {
+  "source": "dfe5011404890b3e",
+  "text": "सुविधा AI तैयारी में आपकी मदद करता है। यह UIDAI या किसी भी सरकारी सिस्टम के साथ दस्तावेज़ों की जाँच नहीं करता है, और यह आपको आवेदन का परिणाम नहीं बता सकता है।"
+ },
+ "pack.id_note": {
+  "source": "b7d6c53f21fb633b",
+  "text": "हम केवल अंतिम 4 अक्षर रखते हैं। दस्तावेज़ से पूरा नंबर खुद कॉपी करें।"
+ },
+ "pack.intro": {
+  "source": "d27f80c27874a8e2",
+  "text": "सबकुछ एक ही जगह पर, इसी डिवाइस पर तैयार किया गया है। इसे प्रिंट करें या PDF के रूप में सेव करें, और आधिकारिक फॉर्म भरते समय इसे अपने पास रखें।"
+ },
+ "pack.listen": {
+  "source": "225d29f6201e1a63",
+  "text": "सुनें"
+ },
+ "pack.made_on": {
+  "source": "d00fb6eae00e74e2",
+  "text": "{date} को तैयार किया गया"
+ },
+ "pack.next": {
+  "source": "46cfac97bf2b9408",
+  "text": "आवेदन करने जाएं"
+ },
+ "pack.print": {
+  "source": "24d7db5d48307f88",
+  "text": "प्रिंट करें या PDF के रूप में सेव करें"
+ },
+ "pack.step_generic_1": {
+  "source": "c401d74b15371cbc",
+  "text": "योजना के आधिकारिक पोर्टल को खोलें, या इस शीट और अपने दस्तावेज़ों के साथ अपने नजदीकी CSC (जन सेवा केंद्र) पर जाएं।"
+ },
+ "pack.step_generic_2": {
+  "source": "b302ec1407d6966c",
+  "text": "इस शीट पर दिए गए विवरण के साथ आधिकारिक फॉर्म भरें। नाम और नंबर वैसे ही दर्ज करें जैसे आपके दस्तावेज़ों पर हैं।"
+ },
+ "pack.step_generic_3": {
+  "source": "77e75d088b3ff923",
+  "text": "वहाँ फॉर्म जमा करें, और मिलने वाले आवेदन या पावती (acknowledgement) नंबर को नोट कर लें।"
+ },
+ "pack.steps_title": {
+  "source": "7054895248c3d891",
+  "text": "आवेदन करने के चरण"
+ },
+ "pack.tips_title": {
+  "source": "3a109a9238c01497",
+  "text": "अस्वीकृति के इन कारणों से बचें"
+ },
+ "pack.title": {
+  "source": "4bd87e9426a16d31",
+  "text": "आपका आवेदन पैक"
+ },
+ "profile.intro": {
+  "source": "d525265b1154c03b",
+  "text": "केवल वही जो इस योजना के नियमों के लिए आवश्यक है। आपके दस्तावेजों से पुष्टि किए गए विवरण पहले ही भरे जा चुके हैं।"
+ },
+ "profile.none": {
+  "source": "e25d57d0b254659f",
+  "text": "पात्रता की जांच के लिए इस योजना में किसी भी व्यक्तिगत विवरण की आवश्यकता नहीं है।"
+ },
+ "profile.sent_note": {
+  "source": "14ab9df75f254cfd",
+  "text": "नियमों की जांच के लिए केवल इस पेज के उत्तर हमारे सर्वर पर भेजे जाते हैं। उन्हें वहां सहेजा नहीं जाता है।"
+ },
+ "profile.title": {
+  "source": "c0bcd4c0f8e70784",
+  "text": "आपकी जानकारी"
+ },
+ "questions.declarations_body": {
+  "source": "c93e6277c85ff0ea",
+  "text": "प्रत्येक उस शर्त पर टिक करें जो आपके लिए सही है। आधिकारिक फॉर्म में आपको इनकी घोषणा करने के लिए कहा जाएगा।"
+ },
+ "questions.declarations_title": {
+  "source": "85b3df9849fd7817",
+  "text": "योजना की शर्तें"
+ },
+ "questions.group_default": {
+  "source": "00fcfc375119aa6d",
+  "text": "अतिरिक्त विवरण"
+ },
+ "questions.intro": {
+  "source": "efc5cafd53fd85bc",
+  "text": "आधिकारिक फॉर्म में आमतौर पर ये बातें पूछी जाती हैं। इनका उत्तर अभी दें, ताकि वे आपकी उत्तर पुस्तिका पर तैयार रहें।"
+ },
+ "questions.next": {
+  "source": "aff0766a5290e117",
+  "text": "समीक्षा"
+ },
+ "questions.none": {
+  "source": "927f2057f35ac160",
+  "text": "इस योजना के लिए कोई अतिरिक्त प्रश्न नहीं हैं।"
+ },
+ "questions.private": {
+  "source": "c991593ea7eadd31",
+  "text": "ये उत्तर इसी डिवाइस पर रहते हैं। हम केवल यह गिनते हैं कि आपने कितने उत्तर दिए हैं।"
+ },
+ "questions.title": {
+  "source": "07d2b815f9e3e1b2",
+  "text": "इस योजना के लिए प्रश्न"
+ },
+ "readiness.failed": {
+  "source": "cd46aa308ce6c211",
+  "text": "हम अभी योजना के नियमों की जाँच नहीं कर सके। आप जारी रख सकते हैं, और जाँच फिर से चलायी जाएगी।"
+ },
+ "readiness.invalid": {
+  "source": "e1ae03d1f923f61f",
+  "text": "आपका एक विवरण ऐसी रूप में नहीं है जिसे हम जाँच सकें। \"आपके विवरण\" चरण में संख्याओं को देखें।"
+ },
+ "readiness.loading": {
+  "source": "90b38d3671da9c44",
+  "text": "योजना के नियमों की जाँच हो रही है..."
+ },
+ "review.consistency_body": {
+  "source": "48d479ebff119a40",
+  "text": "इस डिवाइस पर तुलना की गई: नाम, जन्म तिथि और राज्य। असंगति अस्वीकृति का एक आम कारण है।"
+ },
+ "review.consistency_none": {
+  "source": "c868adb8e33fcad7",
+  "text": "तुलना करने के लिए अभी कुछ नहीं है। यह देखने के लिए कि क्या वे मेल खाते हैं, कम से कम दो दस्तावेजों की जांच करें।"
+ },
+ "review.consistency_title": {
+  "source": "b7b72f96be3d1be0",
+  "text": "क्या आपके दस्तावेज मेल खाते हैं?"
+ },
+ "review.consistent": {
+  "source": "fa23f9a5f235e767",
+  "text": "एक समान: आपके जांचे गए दस्तावेजों के बीच कोई अंतर नहीं पाया गया।"
+ },
+ "review.how_to_fix": {
+  "source": "4d6eda9406ae87ab",
+  "text": "इसे कैसे ठीक करें:"
+ },
+ "review.intro": {
+  "source": "912853ba11439d4a",
+  "text": "क्या तैयार है, क्या अभी बाकी है, और इसे कैसे ठीक करें।"
+ },
+ "review.kind_declaration": {
+  "source": "81c0334dd0d75ce3",
+  "text": "शर्तें जिनकी पुष्टि नहीं हुई है"
+ },
+ "review.kind_document": {
+  "source": "b4e929d8bcfe0418",
+  "text": "दस्तावेज़"
+ },
+ "review.kind_eligibility": {
+  "source": "dfa9dfa5cad2d8f9",
+  "text": "पात्रता"
+ },
+ "review.kind_profile": {
+  "source": "077f0687244fc872",
+  "text": "विवरण जो हमें ज्ञात नहीं हैं"
+ },
+ "review.kind_question": {
+  "source": "b859e6409f71d9b9",
+  "text": "अनुत्तरित प्रश्न"
+ },
+ "review.level_almost": {
+  "source": "a0d7615daae97172",
+  "text": "लगभग तैयार"
+ },
+ "review.level_not_eligible": {
+  "source": "38948e6931fe5676",
+  "text": "आप पात्र नहीं हो सकते"
+ },
+ "review.level_not_ready": {
+  "source": "5e80a4084fe6cd24",
+  "text": "अभी तैयार नहीं हैं"
+ },
+ "review.level_ready": {
+  "source": "641ebfd44ac403e0",
+  "text": "आप आवेदन करने के लिए तैयार हैं"
+ },
+ "review.next": {
+  "source": "18d9b4362e20b93b",
+  "text": "मेरा आवेदन पैक बनाएं"
+ },
+ "review.no_issues": {
+  "source": "c60fde641abfa4e3",
+  "text": "कुछ भी बाकी नहीं है। आपका पैक तैयार है।"
+ },
+ "review.part_details": {
+  "source": "45989de49fb7f66d",
+  "text": "विवरण"
+ },
+ "review.part_documents": {
+  "source": "b4e929d8bcfe0418",
+  "text": "दस्तावेज़"
+ },
+ "review.part_eligibility": {
+  "source": "dfa9dfa5cad2d8f9",
+  "text": "पात्रता"
+ },
+ "review.score_label": {
+  "source": "ee40e34d343210c1",
+  "text": "तैयारी: 100 में से {score}"
+ },
+ "review.score_note": {
+  "source": "788591f0f528a98d",
+  "text": "यह स्कोर दिखाता है कि आप कितने तैयार हैं। यह कोई निर्णय नहीं है, और यह साबित नहीं करता कि कोई दस्तावेज असली है।"
+ },
+ "review.title": {
+  "source": "7dfe8ea54afbf5b8",
+  "text": "आवेदन करने से पहले समीक्षा करें"
+ },
+ "step.consent": {
+  "source": "d2a7115d0455956b",
+  "text": "आपकी गोपनीयता"
+ },
+ "step.documents": {
+  "source": "b4e929d8bcfe0418",
+  "text": "दस्तावेज़"
+ },
+ "step.eligibility": {
+  "source": "dfa9dfa5cad2d8f9",
+  "text": "पात्रता"
+ },
+ "step.handoff": {
+  "source": "31e392d1c0378bec",
+  "text": "आवेदन करें"
+ },
+ "step.pack": {
+  "source": "6967966fa386fc68",
+  "text": "आवेदन पैक"
+ },
+ "step.profile": {
+  "source": "c0bcd4c0f8e70784",
+  "text": "आपकी जानकारी"
+ },
+ "step.questions": {
+  "source": "e85d588cb25c0349",
+  "text": "योजना प्रश्न"
+ },
+ "step.review": {
+  "source": "aff0766a5290e117",
+  "text": "समीक्षा"
+ },
+ "tracker.delete_all": {
+  "source": "978111835dfadd7a",
+  "text": "सभी हटाएं"
+ },
+ "tracker.delete_one": {
+  "source": "a605e720350617ff",
+  "text": "{name} के लिए नोट हटाएं"
+ },
+ "tracker.intro": {
+  "source": "6e7df67bafd6aa23",
+  "text": "वैकल्पिक। जब तक आप इसे हटाते नहीं, यह केवल इसी डिवाइस पर सेव रहता है: योजना, आज की तारीख, स्थिति और आपके द्वारा टाइप किया गया संदर्भ (रेफरेंस) नंबर। अधिकतम {limit} आवेदन।"
+ },
+ "tracker.reference": {
+  "source": "533a9f2781eb8501",
+  "text": "संदर्भ (रेफरेंस) या पावती संख्या (वैकल्पिक)"
+ },
+ "tracker.reference_short": {
+  "source": "6c205d570cce4199",
+  "text": "संदर्भ: {reference}"
+ },
+ "tracker.save": {
+  "source": "73db195c30148a6b",
+  "text": "इस डिवाइस पर सेव करें"
+ },
+ "tracker.saved_title": {
+  "source": "ade5400f2170d79f",
+  "text": "इस डिवाइस पर सहेजा गया"
+ },
+ "tracker.status": {
+  "source": "920e413c7d411b61",
+  "text": "स्थिति"
+ },
+ "tracker.status_approved": {
+  "source": "87b42e40c2a290e0",
+  "text": "स्वीकृत"
+ },
+ "tracker.status_docs_pending": {
+  "source": "df8634142b2da85b",
+  "text": "दस्तावेज़ लंबित हैं"
+ },
+ "tracker.status_preparing": {
+  "source": "cf1aa6cc5951b3f4",
+  "text": "तैयारी हो रही है"
+ },
+ "tracker.status_rejected": {
+  "source": "aea4a04a80426ed8",
+  "text": "अस्वीकृत"
+ },
+ "tracker.status_submitted": {
+  "source": "64900440a8c9a5ed",
+  "text": "सबमिट किया गया"
+ },
+ "tracker.status_under_review": {
+  "source": "9e8a3b648cf75788",
+  "text": "समीक्षा के अधीन"
+ },
+ "tracker.sync_done": {
+  "source": "de0e217a0b85d1b2",
+  "text": "आपके खाते में सहेज लिया गया है।"
+ },
+ "tracker.sync_failed": {
+  "source": "7d90597265198c97",
+  "text": "आपके खाते में नहीं सहेजा जा सका। आपके इस डिवाइस पर नोट सहेज लिया गया है।"
+ },
+ "tracker.sync_optin": {
+  "source": "5b6ff7e6c9a456c6",
+  "text": "मेरे खाते में भी सहेजें: केवल योजना और स्थिति। संदर्भ संख्या इसी डिवाइस पर रहती है।"
+ },
+ "tracker.sync_partial": {
+  "source": "5d25666bf8a723ee",
+  "text": "आवेदन आपके खाते में है, लेकिन वहाँ स्थिति अभी इसमें नहीं बदली जा सकेगी। आपके इस डिवाइस वाले नोट में यह दर्ज है।"
+ },
+ "tracker.title": {
+  "source": "b97355e1d5d6e77f",
+  "text": "इस आवेदन का रिकॉर्ड रखें"
+ },
+ "where.aadhaar": {
+  "source": "11a8898b74382334",
+  "text": "आधार केंद्र या डाकघर"
+ },
+ "where.age": {
+  "source": "3c334265a7135475",
+  "text": "ग्राम पंचायत या नगर पालिका कार्यालय"
+ },
+ "where.bonafide": {
+  "source": "9b1815b46f9426de",
+  "text": "अपने कॉलेज प्रशासन से"
+ },
+ "where.business_reg": {
+  "source": "ac6a9365dbe60077",
+  "text": "udyamregistration.gov.in पर"
+ },
+ "where.default": {
+  "source": "125a1b4eb21f38fb",
+  "text": "निकटतम सरकारी कार्यालय या सीएससी (CSC)"
+ },
+ "where.income": {
+  "source": "e2050a36091a2c09",
+  "text": "तहसील कार्यालय"
+ },
+ "where.khasra": {
+  "source": "42f2e8b0af96fd3e",
+  "text": "पटवारी (तलाठी) कार्यालय या तहसील कार्यालय"
+ },
+ "where.marksheet": {
+  "source": "ba3b830915665772",
+  "text": "अपने स्कूल या कॉलेज से"
+ },
+ "where.marriage": {
+  "source": "e2050a36091a2c09",
+  "text": "तहसील कार्यालय"
+ },
+ "where.mobile": {
+  "source": "b09297498e1dd5f4",
+  "text": "आधार केंद्र, अपने मोबाइल नंबर को आधार से लिंक करने के लिए"
+ },
+ "where.pan": {
+  "source": "558c21b105f6c516",
+  "text": "प्रोटीन (NSDL) वेबसाइट या डाकघर"
+ },
+ "where.passbook": {
+  "source": "5a4b663e0906b194",
+  "text": "निकटतम बैंक शाखा"
+ },
+ "where.photo": {
+  "source": "8b0ad359e49c0ec6",
+  "text": "निकटतम फोटो स्टूडियो"
+ },
+ "where.ration": {
+  "source": "5c987127502c56c7",
+  "text": "ग्राम पंचायत या राशन की दुकान"
+ }
+}

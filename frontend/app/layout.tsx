@@ -1,6 +1,6 @@
 import type { Metadata } from 'next'
 import { Libre_Baskerville, Mukta } from 'next/font/google'
-import { Analytics } from '@vercel/analytics/next'
+import { SafeAnalytics } from '@/components/SafeAnalytics'
 import './globals.css'
 import { AuthProvider } from "@/lib/auth-context"
 
@@ -51,7 +51,7 @@ export default function RootLayout({
         <AuthProvider>
           {children}
         </AuthProvider>
-        <Analytics />
+        <SafeAnalytics />
       </body>
     </html>
   )

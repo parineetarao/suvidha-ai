@@ -1,0 +1,149 @@
+{
+  "portal_name": "Pradhan Mantri Matru Vandana Yojana",
+  "portal_url": "https://pmmvy.wcd.gov.in/",
+  "verified_on": "2026-12-08",
+  "sources": [
+    "https://pmmvy.wcd.gov.in/",
+    "https://pmmvy.wcd.gov.in/Home/FrequentlyAskedQuestions",
+    "https://pmmvy.wcd.gov.in/Content/assets/PDF/PMMVYsoft_Citizen.pptx"
+  ],
+  "steps": [
+    "Open the PMMVY portal and click the LOGIN button at the top right.",
+    "Choose 'Citizen Login', enter your 10 digit mobile number and click 'VERIFY'.",
+    "For a first-time user, enter 'Your Name', choose 'Relationship With Beneficiary' and click 'CREATE ACCOUNT'.",
+    "Log in again with the mobile number; enter the one time password sent to the mobile and the captcha, then click 'VALIDATE'.",
+    "From the menu choose 'Data Entry' then 'Beneficiary Registration'.",
+    "Fill the sections: Personal Profile, Eligibility Proof (choose a document type, enter its number and upload the file), Important Dates / MCP Card Details, Present Address, Account Details (Bank or Post Office).",
+    "Click 'Submit'. Later use 'Track Application Status'."
+  ],
+  "fields": [
+    {
+      "official_label": "Is beneficiary an employee of Central Govt., State Govt. or PSU?",
+      "maps_to": null
+    },
+    {
+      "official_label": "Applying For",
+      "maps_to": "child_order"
+    },
+    {
+      "official_label": "Number of living children",
+      "maps_to": null
+    },
+    {
+      "official_label": "Does the Beneficiary have Aadhaar Card?",
+      "maps_to": null
+    },
+    {
+      "official_label": "Name",
+      "maps_to": "full_name"
+    },
+    {
+      "official_label": "Aadhaar Number",
+      "maps_to": "aadhaar_number"
+    },
+    {
+      "official_label": "Date of Birth",
+      "maps_to": "date_of_birth"
+    },
+    {
+      "official_label": "Age (in Years)",
+      "maps_to": "age"
+    },
+    {
+      "official_label": "Category",
+      "maps_to": "category"
+    },
+    {
+      "official_label": "Mobile Number",
+      "maps_to": "mobile"
+    },
+    {
+      "official_label": "Document Type",
+      "maps_to": null
+    },
+    {
+      "official_label": "Identity No.",
+      "maps_to": null
+    },
+    {
+      "official_label": "Upload File",
+      "maps_to": null
+    },
+    {
+      "official_label": "MCTS/RCH ID",
+      "maps_to": null
+    },
+    {
+      "official_label": "MCP Card Registration Date",
+      "maps_to": null
+    },
+    {
+      "official_label": "Last Menstrual Period (LMP) Date",
+      "maps_to": null
+    },
+    {
+      "official_label": "Ante-Natal Check-up (ANC) Date",
+      "maps_to": null
+    },
+    {
+      "official_label": "Has the child been born",
+      "maps_to": null
+    },
+    {
+      "official_label": "Actual Date of Childbirth",
+      "maps_to": "delivery_or_birth_date"
+    },
+    {
+      "official_label": "Area",
+      "maps_to": null
+    },
+    {
+      "official_label": "Address",
+      "maps_to": "address"
+    },
+    {
+      "official_label": "State",
+      "maps_to": "state"
+    },
+    {
+      "official_label": "District",
+      "maps_to": "district"
+    },
+    {
+      "official_label": "Block",
+      "maps_to": null
+    },
+    {
+      "official_label": "Village",
+      "maps_to": null
+    },
+    {
+      "official_label": "Pincode",
+      "maps_to": "pincode"
+    },
+    {
+      "official_label": "IFSC Code",
+      "maps_to": "ifsc"
+    },
+    {
+      "official_label": "Branch Name",
+      "maps_to": "branch"
+    },
+    {
+      "official_label": "Bank Name",
+      "maps_to": "bank_name"
+    },
+    {
+      "official_label": "Account Number",
+      "maps_to": "account_number"
+    }
+  ],
+  "upload_specs": [
+    {
+      "document": "Eligibility Proof - Upload File",
+      "format": null,
+      "max_size": null
+    }
+  ],
+  "notes": "The live form is behind citizen login (mobile OTP) and was not opened. All field labels were read by eye from the 'Beneficiary Registration' screenshot inside the official citizen user manual (PMMVYsoft_Citizen.pptx, linked on the portal as 'User Manual PMMVYsoft'); the manual may be older than the live form, and it still gives the old address https://pmmvy.nic.in. 'Applying For' offers 'First Child' or 'Second Girl Child'. 'Area' is Rural / Urban. The form shows the hint 'Name as in Aadhaar and name of account holder should be same.' No file type or size limit for the eligibility proof upload is shown in the manual. The portal FAQ (question 21) lists the eligibility categories, any one of which needs a proof document: net family income less than Rs 8 Lakh per annum, MGNREGA Job Card, Kisan Samman Nidhi beneficiary, e-Shram card, PMJAY beneficiary, BPL ration card, partially (40%) or fully disabled, SC, ST, pregnant and lactating AWW/AWH/ASHA, NFSA ration card. The FAQ also says an Anganwadi or ASHA worker can fill the form online for the woman."
+}
