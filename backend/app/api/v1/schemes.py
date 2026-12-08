@@ -280,6 +280,27 @@ def voice_search_schemes(
         limit=body.limit,
     )
 
+    # The schemes smart-search (Full mode) returns for the same text and language. If it fails or
+    # returns nothing, the strict-match results above are answered as before.
+    smart: list[SchemeMatch] = []
+    try:
+        smart = smart_search_schemes(
+            SchemeSearchIn(query=body.text, language=body.language, limit=body.limit), db
+        )[: body.limit]
+    except Exception:
+        db.rollback()
+        logger.exception("voice-search: smart-search failed, using the strict match")
+    if smart:
+        return VoiceSchemeSearchOut(
+            parsed_profile=ParsedVoiceProfile(**parsed),
+            # the cards in Simple mode show the explanation sentence, not smart-search's status and tier codes
+            results=[
+                m.model_copy(update={"reasons": [r for r in m.reasons if r.factor == "llm_eligibility"]})
+                for m in smart
+            ],
+            missing_fields=outcome.missing_fields,
+        )
+
     from app.services.lazy_translate import LANG_NAMES
 
     if body.language in LANG_NAMES:

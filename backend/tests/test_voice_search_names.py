@@ -81,7 +81,8 @@ def test_english_search_schedules_nothing(api, schemes, refreshes):
 
 
 def test_the_response_does_not_wait_for_the_llm(api, schemes, monkeypatch):
-    """The LLM is only reached from the task that runs after the response."""
+    """When smart-search returns nothing, the LLM is only reached from the task that runs after the response."""
+    monkeypatch.setattr(schemes_api, "smart_search_schemes", lambda body, db: [])
     monkeypatch.setattr(schemes_api, "_refresh_names", lambda codes, lang: None)
     monkeypatch.setattr(lazy_translate, "chat_json", lambda *a, **k: pytest.fail("LLM called while answering"))
     assert _search(api, "gu")["ky"] == "Krishi Yantra"
