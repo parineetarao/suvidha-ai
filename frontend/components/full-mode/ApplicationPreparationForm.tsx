@@ -4,6 +4,7 @@ import { useState, type ReactNode } from 'react'
 import { FileEdit, Landmark, MapPinned, GraduationCap, Home, HeartPulse, Briefcase, Users, ScanLine, AlertTriangle } from 'lucide-react'
 import { S, g } from '@/lib/strings'
 import { DR, drt } from '@/lib/document-readiness/translations'
+import { documentLabel } from '@/lib/document-readiness/document-registry'
 import type { DocLang, RequiredDocumentRef, DocumentType } from '@/lib/document-readiness/types'
 import type { ProfileData } from '@/app/full/page'
 
@@ -447,11 +448,11 @@ export function ApplicationPreparationForm({
                     checked={!!checkedDocs[ref.type]}
                     onChange={(e) => setCheckedDocs((prev) => ({ ...prev, [ref.type]: e.target.checked }))}
                     className="w-[18px] h-[18px] mt-0.5 accent-[#1A6B3C] flex-shrink-0"
-                    aria-label={`${drt(DR.documentTypes[ref.type], lang)} — ${g(S.full.iHaveThisDocument, lang)}`}
+                    aria-label={`${documentLabel(ref.type, lang)} — ${g(S.full.iHaveThisDocument, lang)}`}
                   />
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">
-                      <span className="text-[13px] font-semibold text-[#1C1917]">{drt(DR.documentTypes[ref.type], lang)}</span>
+                      <span className="text-[13px] font-semibold text-[#1C1917]">{documentLabel(ref.type, lang)}</span>
                       <span
                         className={`text-[8px] font-bold uppercase px-1.5 py-0.5 rounded-full ${
                           ref.required ? 'bg-[#FEF2F2] text-[#DC2626]' : 'bg-[#F4F1EC] text-[#A8A29E]'
@@ -460,7 +461,7 @@ export function ApplicationPreparationForm({
                         {ref.required ? drt(DR.common.required, lang) : drt(DR.common.optional, lang)}
                       </span>
                     </div>
-                    <p className="text-[10.5px] text-[#78716C] mt-0.5">{drt(DR.reasons[ref.reasonKey as keyof typeof DR.reasons], lang)}</p>
+                    <p className="text-[10.5px] text-[#78716C] mt-0.5">{drt(DR.reasons[ref.reasonKey], lang)}</p>
                   </div>
                 </label>
               ))}

@@ -1,88 +1,63 @@
 'use client'
 
-import { useRef } from 'react'
 import { Camera, Upload } from 'lucide-react'
 import type { DocLang } from '@/lib/document-readiness/types'
 import { DR, drt } from '@/lib/document-readiness/translations'
+import { FILE_ACCEPT, fileProblem, IMAGE_ACCEPT } from '@/lib/document-readiness/analyze-document'
 
-const ACCEPTED_TYPES = ['image/jpeg', 'image/png', 'image/webp']
-const MAX_FILE_BYTES = 10 * 1024 * 1024
-
-interface DocumentCameraModalProps {
-  lang: DocLang
+export interface FilePickerProps {
+  id: string
+  label: string
   disabled?: boolean
-  inputIdPrefix: string
+  /** Opens the camera on phones. */
+  camera?: boolean
   onFile: (file: File) => void
-  onError: (messageKey: 'invalidFileType' | 'fileTooLarge') => void
+  onError: (code: 'invalidFileType' | 'fileTooLarge') => void
 }
 
-/**
- * Renders the "take photo" (mobile camera) and "upload" (desktop file picker) triggers.
- * Both accept the same image types; only the camera input requests `capture` so desktop
- * file selection is never blocked.
- */
+export function FilePickerInput({ id, label, disabled, camera, onFile, onError }: FilePickerProps) {
+  return (
+    <input
+      id={id}
+      type="file"
+      accept={camera ? IMAGE_ACCEPT : FILE_ACCEPT}
+      capture={camera ? 'environment' : undefined}
+      className="sr-only"
+      aria-label={label}
+      disabled={disabled}
+      onChange={(e) => {
+        const file = e.target.files?.[0]
+        e.target.value = '' // so the same file can be picked again
+        if (!file) return
+        const problem = fileProblem(file)
+        if (problem) onError(problem)
+        else onFile(file)
+      }}
+    />
+  )
+}
+
+interface DocumentCameraModalProps extends Pick<FilePickerProps, 'disabled' | 'onFile' | 'onError'> {
+  lang: DocLang
+  inputIdPrefix: string
+}
+
+/** "Take photo" (phone camera) and "Upload" (image or PDF) buttons. */
 export function DocumentCameraModal({ lang, disabled, inputIdPrefix, onFile, onError }: DocumentCameraModalProps) {
-  const cameraInputRef = useRef<HTMLInputElement | null>(null)
-  const uploadInputRef = useRef<HTMLInputElement | null>(null)
-
-  const handleFiles = (fileList: FileList | null) => {
-    const file = fileList?.[0]
-    if (!file) return // user cancelled the picker
-
-    if (!ACCEPTED_TYPES.includes(file.type)) {
-      onError('invalidFileType')
-      return
-    }
-    if (file.size > MAX_FILE_BYTES) {
-      onError('fileTooLarge')
-      return
-    }
-    onFile(file)
-  }
+  const shared = { disabled, onFile, onError }
+  const base = `flex-1 flex items-center justify-center gap-2 rounded-[8px] border-[1.5px] font-bold text-[13px] py-3 px-3 cursor-pointer transition-colors min-h-[44px] focus-within:ring-2 focus-within:ring-[#E8690B] ${disabled ? 'opacity-50 pointer-events-none' : ''}`
 
   return (
     <div className="flex flex-col sm:flex-row gap-2">
-      <label
-        htmlFor={`${inputIdPrefix}-camera`}
-        className={`flex-1 flex items-center justify-center gap-2 rounded-[8px] border-[1.5px] border-[#FED7AA] bg-[#FFF8F1] text-[#C2570A] font-bold text-[13px] py-3 px-3 cursor-pointer hover:bg-[#FFEEDC] transition-colors min-h-[44px] ${disabled ? 'opacity-50 pointer-events-none' : ''}`}
-      >
+      <label htmlFor={`${inputIdPrefix}-camera`} className={`${base} border-[#FED7AA] bg-[#FFF8F1] text-[#C2570A] hover:bg-[#FFEEDC]`}>
         <Camera size={17} aria-hidden="true" />
         {drt(DR.common.takePhoto, lang)}
-        <input
-          ref={cameraInputRef}
-          id={`${inputIdPrefix}-camera`}
-          type="file"
-          accept="image/jpeg,image/png,image/webp"
-          capture="environment"
-          className="sr-only"
-          aria-label={drt(DR.a11y.cameraInputLabel, lang)}
-          disabled={disabled}
-          onChange={(e) => {
-            handleFiles(e.target.files)
-            e.target.value = ''
-          }}
-        />
+        <FilePickerInput id={`${inputIdPrefix}-camera`} label={drt(DR.a11y.cameraInputLabel, lang)} camera {...shared} />
       </label>
-
-      <label
-        htmlFor={`${inputIdPrefix}-upload`}
-        className={`flex-1 flex items-center justify-center gap-2 rounded-[8px] border-[1.5px] border-[#E7E0D8] bg-white text-[#57534E] font-bold text-[13px] py-3 px-3 cursor-pointer hover:border-[#E8690B] hover:text-[#E8690B] transition-colors min-h-[44px] ${disabled ? 'opacity-50 pointer-events-none' : ''}`}
-      >
+      <label htmlFor={`${inputIdPrefix}-upload`} className={`${base} border-[#E7E0D8] bg-white text-[#57534E] hover:border-[#E8690B] hover:text-[#E8690B]`}>
         <Upload size={17} aria-hidden="true" />
         {drt(DR.common.uploadFile, lang)}
-        <input
-          ref={uploadInputRef}
-          id={`${inputIdPrefix}-upload`}
-          type="file"
-          accept="image/jpeg,image/png,image/webp"
-          className="sr-only"
-          aria-label={drt(DR.a11y.uploadInputLabel, lang)}
-          disabled={disabled}
-          onChange={(e) => {
-            handleFiles(e.target.files)
-            e.target.value = ''
-          }}
-        />
+        <FilePickerInput id={`${inputIdPrefix}-upload`} label={drt(DR.a11y.uploadInputLabel, lang)} {...shared} />
       </label>
     </div>
   )

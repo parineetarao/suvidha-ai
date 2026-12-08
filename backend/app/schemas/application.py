@@ -9,9 +9,10 @@ import uuid
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.models.application import APPLICATION_STATUSES
+from app.services.document_types import DOCUMENT_TYPES
 
 # Pydantic-friendly literal built from the same source of truth as the model
 # (see models/application.py) — so an invalid status in a request body fails
@@ -116,18 +117,31 @@ class ApplicationUpdate(BaseModel):
     notes: str | None = None
 
 
-class DocumentVerifyIn(BaseModel):
-    """Body of POST /documents/verify. `checks` is a free-form dict of
-    boolean results from the client-side Tesseract.js OCR pass (e.g.
-    {"name_matches": true, "not_expired": true}) — the exact keys vary by
-    doc_type, so this isn't a fixed schema. There is deliberately no field
-    for the document image or the full identifier number: the hard rule in
-    models/document.py means the server must never be able to receive
-    either, and a schema is the first place to enforce that — if a client
-    bug ever tried to send a `document_image` field, Pydantic would silently
-    ignore it rather than accepting and storing it (no such field exists on
-    this model)."""
+CheckName = Literal["readable", "type", "format", "checksum", "name", "date"]
 
-    doc_type: str = Field(min_length=1, max_length=30)
-    checks: dict[str, bool] = Field(default_factory=dict)
-    masked_id: str | None = Field(default=None, max_length=20)
+
+class DocumentVerifyIn(BaseModel):
+    """Body of POST /documents/verify: the outcome of the checks the browser
+    ran on a document. There is deliberately no field for the image, the OCR
+    text, a name or the full identifier number (see models/document.py), and
+    unknown fields are rejected, so a client bug that tried to send one fails
+    loudly instead of passing unnoticed.
+
+    `format_valid` and `checksum_valid` are None when the document has no
+    format or checksum to check. Neither means the document is genuine."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    doc_type: str = Field(max_length=30)
+    checks: dict[CheckName, bool] = Field(default_factory=dict)
+    format_valid: bool | None = None
+    checksum_valid: bool | None = None
+    # At least one masking character, then exactly the last four.
+    masked_id: str | None = Field(default=None, max_length=20, pattern=r"^[X•*\- ]+[A-Za-z0-9]{4}$")
+
+    @field_validator("doc_type")
+    @classmethod
+    def known_type(cls, value: str) -> str:
+        if value not in DOCUMENT_TYPES:
+            raise ValueError("unknown document type")
+        return value

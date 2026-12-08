@@ -4,12 +4,14 @@ import React, { Suspense, useState, useEffect, useCallback, useRef } from 'react
 import Image from 'next/image'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { S, g, gf, type Lang, type Str } from '@/lib/strings'
-import type { DocumentType, DocumentReadinessResult, RequiredDocumentRef, NameComparison, DocLang } from '@/lib/document-readiness/types'
+import type { DocumentType, DocumentReadinessResult, RequiredDocumentRef, NameComparison } from '@/lib/document-readiness/types'
 import { DR, drt } from '@/lib/document-readiness/translations'
 import { compareNames } from '@/lib/document-readiness/name-matching'
+import { documentLabel } from '@/lib/document-readiness/document-registry'
+import { documentsRequiredToRefs, hasDocumentToCheck } from '@/lib/document-readiness/requirements'
 import { computeReadinessScore } from '@/lib/document-readiness/readiness-score'
 import { loadStoredResults, saveStoredResult, clearStoredResults } from '@/lib/document-readiness/storage'
-import { verifyDocument } from '@/lib/documents'
+import { saveDocumentCheck } from '@/lib/documents'
 import { getCurrentPosition, getNearbyCscs, type CSCOut } from '@/lib/csc'
 import { transcribeAudio } from '@/lib/voice'
 import { DocumentReadinessCheck } from '@/components/document-readiness/DocumentReadinessCheck'
@@ -53,15 +55,6 @@ const LANG_TO_API_LANGUAGE: Record<Lang, ApiLanguage> = {
 
 function toApiLanguage(lang: Lang): ApiLanguage {
   return LANG_TO_API_LANGUAGE[lang] ?? 'en'
-}
-
-// The document-readiness subsystem's DocLang props are Hindi/Marathi/English
-// only by design (its own translation dictionary was never expanded to all
-// 10 — same documented scope limit Simple Mode already has). Same narrowing
-// function Simple Mode uses for the identical constraint, just operating on
-// the wider Lang type here instead of Simple Mode's local UiLang.
-function toDocCheckLang(lang: Lang): DocLang {
-  return lang === 'mr-IN' || lang === 'en-IN' ? lang : 'hi-IN'
 }
 
 type ActivePanel = 'schemes' | 'compare' | 'prep' | 'tracker' | 'csc' | 'helpline'
@@ -414,33 +407,6 @@ function getSchemeCategory(scheme: SchemeItem): string {
   return 'general'
 }
 
-/** Best-effort mapping from the backend's free-text `documents_required`
- * strings (e.g. "Aadhaar Card", "Bank Passbook copy") to the fixed
- * DocumentType enum the document-readiness checklist UI is built on.
- * `labelKey` is unused by every current render path (DR.documentTypes[type]
- * drives the visible label instead) — kept only to satisfy the interface. */
-function documentsRequiredToRefs(documents: string[]): RequiredDocumentRef[] {
-  const seen = new Set<DocumentType>()
-  const refs: RequiredDocumentRef[] = []
-  for (const raw of documents) {
-    const d = raw.toLowerCase()
-    let type: DocumentType = 'other'
-    let reasonKey = 'identityProof'
-    if (d.includes('aadhaar') || d.includes('aadhar')) { type = 'aadhaar'; reasonKey = 'identityProof' }
-    else if (d.includes('bank') || d.includes('passbook') || d.includes('account')) { type = 'bank_passbook'; reasonKey = 'directBenefitTransfer' }
-    else if (d.includes('income')) { type = 'income_certificate'; reasonKey = 'incomeProof' }
-    else if (d.includes('ration')) { type = 'ration_card'; reasonKey = 'householdProof' }
-    else if (d.includes('land') || d.includes('7/12') || d.includes('khata') || d.includes('property')) { type = 'land_record'; reasonKey = 'landOwnershipProof' }
-    else if (d.includes('caste')) { type = 'caste_certificate'; reasonKey = 'categoryProof' }
-    else if (d.includes('domicile') || d.includes('residence')) { type = 'domicile_certificate'; reasonKey = 'residenceProof' }
-    else if (d.includes('photo')) { type = 'passport_photo'; reasonKey = 'photoRequirement' }
-    if (seen.has(type)) continue
-    seen.add(type)
-    refs.push({ type, required: true, labelKey: type, reasonKey })
-  }
-  return refs
-}
-
 function FullModePageContent() {
   const router = useRouter()
   const searchParams = useSearchParams()
@@ -483,10 +449,7 @@ function FullModePageContent() {
   // Widened from a 3-language ('hi-IN'|'mr-IN'|'en-IN') selector to the
   // full app-wide Lang (10 codes) so voice input — and the search/compare
   // API calls, which already went through toApiLanguage — can actually be
-  // used in all 10. The document-readiness subsystem's DocLang props are
-  // still Hindi/Marathi/English only by design; toDocCheckLang() (module
-  // scope, above) narrows down to that at each of those call sites
-  // instead, same pattern Simple Mode already uses for the same constraint.
+  // used in all 10.
   const [lang, setLang] = useState<Lang>('en-IN')
 
   // Profile state
@@ -577,7 +540,7 @@ function FullModePageContent() {
   const [docResults, setDocResults] = useState<Partial<Record<DocumentType, DocumentReadinessResult>>>({})
   const [selectedDocType, setSelectedDocType] = useState<DocumentType | null>(null)
   const [hasStoredDocData, setHasStoredDocData] = useState(false)
-  const [docVerifyStatus, setDocVerifyStatus] = useState<Partial<Record<DocumentType, 'pending' | 'synced' | 'failed'>>>({})
+  const [docSaveStatus, setDocSaveStatus] = useState<Partial<Record<DocumentType, 'pending' | 'synced' | 'failed'>>>({})
 
   useEffect(() => {
     const stored = loadStoredResults()
@@ -585,47 +548,43 @@ function FullModePageContent() {
   }, [])
 
   const requiredDocs: RequiredDocumentRef[] = selectedScheme.requiredDocuments
-  const activeDocType: DocumentType = selectedDocType ?? requiredDocs[0]?.type ?? 'aadhaar'
+  const checkableDocs = requiredDocs.filter((d) => hasDocumentToCheck(d.type))
+  // Schemes without a document list still need an Aadhaar.
+  const docsToCheck = checkableDocs.length > 0 ? checkableDocs : documentsRequiredToRefs(['Aadhaar'])
+  const activeDocType: DocumentType = selectedDocType ?? docsToCheck[0]?.type ?? 'aadhaar'
   const activeDocRef = requiredDocs.find((d) => d.type === activeDocType)
 
   const nameComparisons: NameComparison[] = requiredDocs
     .map((ref) => docResults[ref.type])
-    .filter((r): r is DocumentReadinessResult => !!r && !!r.extractedName)
+    .filter((r): r is DocumentReadinessResult => !!r && !!r.extractedName && r.typeMatch !== 'mismatch')
     .map((r) => {
       const cmp = compareNames(profileData.fullName, r.extractedName)
       return { documentType: r.documentType, extractedName: r.extractedName ?? '', label: cmp.label, similarity: cmp.similarity }
     })
 
-  const docReadinessScore = computeReadinessScore({ requiredDocs, results: docResults, nameComparisons })
+  const scoreFor = (results: typeof docResults) =>
+    computeReadinessScore(docsToCheck.map((d) => ({ required: d.required, result: results[d.type] })))
+  const docReadinessScore = scoreFor(docResults)
 
   const handleDocResult = (type: DocumentType, result: DocumentReadinessResult | null) => {
-    setDocResults((prev) => {
-      const next = { ...prev }
-      if (result) {
-        next[type] = result
-        saveStoredResult(result, docReadinessScore.score)
-      } else {
-        delete next[type]
-      }
-      return next
-    })
+    const previous = docResults[type]
+    const next = { ...docResults, [type]: result ?? undefined }
+    setDocResults(next)
+    if (result) saveStoredResult(result, scoreFor(next).score)
 
-    if (result && (result.status === 'ready' || result.status === 'warning')) {
-      setDocVerifyStatus((prev) => ({ ...prev, [type]: 'pending' }))
-      verifyDocument(result)
-        .then(() => setDocVerifyStatus((prev) => ({ ...prev, [type]: 'synced' })))
-        .catch(() => setDocVerifyStatus((prev) => ({ ...prev, [type]: 'failed' })))
-    } else if (!result) {
-      setDocVerifyStatus((prev) => {
-        const next = { ...prev }
-        delete next[type]
-        return next
-      })
-    }
+    // After the user corrects a name or field, send the result again only if a check changed.
+    const sameDocument = result && previous && result.completedAt === previous.completedAt
+    if (sameDocument && JSON.stringify(result.checks) === JSON.stringify(previous.checks)) return
+
+    const canSave = result && !result.isDemo && (result.status === 'ready' || result.status === 'warning')
+    const setStatus = (status?: 'pending' | 'synced' | 'failed') => setDocSaveStatus((prev) => ({ ...prev, [type]: status }))
+    setStatus(canSave ? 'pending' : undefined)
+    if (canSave) saveDocumentCheck(result).then(() => setStatus('synced'), () => setStatus('failed'))
   }
 
   const clearDocReadinessData = () => {
     setDocResults({})
+    setDocSaveStatus({})
     clearStoredResults()
     setHasStoredDocData(false)
   }
@@ -1934,7 +1893,7 @@ Place: ${profileData.state}`
 
           {activePanel === 'prep' && showProfileForm && (
             <ApplicationPreparationForm
-              lang={toDocCheckLang(lang)}
+              lang={lang}
               schemeName={schemeName}
               schemeCategory={schemeCategory}
               requiredDocuments={requiredDocs}
@@ -1989,10 +1948,10 @@ Place: ${profileData.state}`
                 <div>
                   <h2 className="flex items-center gap-2 text-[18px] font-bold text-[#1C1917]" style={{ fontFamily: 'var(--font-libre-baskerville)' }}>
                     <FileCheck2 size={18} className="text-[#E8690B]" aria-hidden="true" />
-                    {drt(DR.full.tabTitle, toDocCheckLang(lang))}
+                    {drt(DR.full.tabTitle, lang)}
                   </h2>
                   <p className="text-[11px] text-[#78716C] mt-0.5">
-                    {drt(DR.full.selectedScheme, toDocCheckLang(lang))}: <span className="font-semibold text-[#1C1917]">{schemeName}</span>
+                    {drt(DR.full.selectedScheme, lang)}: <span className="font-semibold text-[#1C1917]">{schemeName}</span>
                   </p>
                   {applicationStatus !== 'idle' && (
                     <p
@@ -2024,28 +1983,28 @@ Place: ${profileData.state}`
                     className="flex items-center gap-1.5 text-[11px] font-bold text-[#78716C] border border-[#E7E0D8] rounded-[7px] px-3 py-2 hover:border-[#DC2626] hover:text-[#DC2626] transition-colors"
                   >
                     <Trash2 size={13} aria-hidden="true" />
-                    {drt(DR.common.clearData, toDocCheckLang(lang))}
+                    {drt(DR.common.clearData, lang)}
                   </button>
                   {hasStoredDocData && Object.keys(docResults).length === 0 && (
                     <span className="text-[9.5px] text-[#A8A29E]">
-                      {lang === 'hi-IN' ? 'पिछली जाँच का डेटा मिला' : lang === 'mr-IN' ? 'मागील तपासणीचा डेटा सापडला' : 'Previous check data found on this device'}
+                      {drt(DR.common.previousData, lang)}
                     </span>
                   )}
                 </div>
               </div>
 
               <div className="bg-[#EFF6FF] border border-[#BFDBFE] rounded-[8px] px-3 py-2 mb-2">
-                <p className="text-[10.5px] text-[#1D4ED8] leading-[1.5]">{drt(DR.common.purposeStatement, toDocCheckLang(lang))}</p>
+                <p className="text-[10.5px] text-[#1D4ED8] leading-[1.5]">{drt(DR.common.purposeStatement, lang)}</p>
               </div>
               <div className="bg-[#FFFBEB] border border-[#FDE68A] rounded-[8px] px-3 py-2 mb-4">
-                <p className="text-[10.5px] text-[#92400E] leading-[1.5]">{drt(DR.common.safetyNotice, toDocCheckLang(lang))}</p>
+                <p className="text-[10.5px] text-[#92400E] leading-[1.5]">{drt(DR.common.safetyNotice, lang)}</p>
               </div>
 
               <div className="grid grid-cols-1 lg:grid-cols-[300px_1fr] gap-4">
                 {/* LEFT: required documents list */}
                 <div className="space-y-2">
-                  <div className="text-[10px] uppercase font-bold text-[#A8A29E] tracking-wide">{drt(DR.full.requiredDocuments, toDocCheckLang(lang))}</div>
-                  {requiredDocs.map((ref) => {
+                  <div className="text-[10px] uppercase font-bold text-[#A8A29E] tracking-wide">{drt(DR.full.requiredDocuments, lang)}</div>
+                  {docsToCheck.map((ref) => {
                     const docResult = docResults[ref.type]
                     const isActive = ref.type === activeDocType
                     const statusKey = docResult ? docResult.status : 'not_checked'
@@ -2060,15 +2019,15 @@ Place: ${profileData.state}`
                       >
                         <div className="flex items-center gap-2">
                           <span className="w-2 h-2 rounded-full flex-shrink-0" style={{ background: dotColor }} aria-hidden="true" />
-                          <span className="text-[12.5px] font-semibold text-[#1C1917] flex-1">{drt(DR.documentTypes[ref.type], toDocCheckLang(lang))}</span>
-                          {!ref.required && <span className="text-[8px] font-bold text-[#A8A29E] uppercase">{drt(DR.common.optional, toDocCheckLang(lang))}</span>}
+                          <span className="text-[12.5px] font-semibold text-[#1C1917] flex-1">{documentLabel(ref.type, lang)}</span>
+                          {!ref.required && <span className="text-[8px] font-bold text-[#A8A29E] uppercase">{drt(DR.common.optional, lang)}</span>}
                         </div>
-                        <div className="text-[9.5px] text-[#A8A29E] mt-1 ml-4">{drt(DR.status[statusKey], toDocCheckLang(lang))} · {drt(DR.reasons[ref.reasonKey as keyof typeof DR.reasons], toDocCheckLang(lang))}</div>
+                        <div className="text-[9.5px] text-[#A8A29E] mt-1 ml-4">{drt(DR.status[statusKey], lang)} · {drt(DR.reasons[ref.reasonKey], lang)}</div>
                       </button>
                     )
                   })}
                   <div className="pt-1">
-                    <ReadinessSummary lang={toDocCheckLang(lang)} score={docReadinessScore} compact />
+                    <ReadinessSummary lang={lang} score={docReadinessScore} compact />
                   </div>
                 </div>
 
@@ -2076,34 +2035,34 @@ Place: ${profileData.state}`
                 <div className="space-y-4">
                   <div className="bg-white border border-[#E7E0D8] rounded-[10px] p-4">
                     <h3 className="flex items-center gap-2 text-[14px] font-bold text-[#1C1917] mb-3" style={{ fontFamily: 'var(--font-libre-baskerville)' }}>
-                      {drt(DR.documentTypes[activeDocType], toDocCheckLang(lang))}
+                      {documentLabel(activeDocType, lang)}
                       {activeDocRef && !activeDocRef.required && (
-                        <span className="text-[9px] font-bold text-[#A8A29E] uppercase border border-[#E7E0D8] rounded-full px-2 py-0.5">{drt(DR.common.optional, toDocCheckLang(lang))}</span>
+                        <span className="text-[9px] font-bold text-[#A8A29E] uppercase border border-[#E7E0D8] rounded-full px-2 py-0.5">{drt(DR.common.optional, lang)}</span>
                       )}
                     </h3>
                     <DocumentReadinessCheck
                       key={activeDocType}
-                      lang={toDocCheckLang(lang)}
+                      lang={lang}
                       documentType={activeDocType}
-                      displayLabel={drt(DR.documentTypes[activeDocType], toDocCheckLang(lang))}
+                      displayLabel={documentLabel(activeDocType, lang)}
                       expectedProfileName={profileData.fullName || undefined}
                       onProfileNameProvided={(name) => updateProfile('fullName', name)}
                       initialResult={docResults[activeDocType] ?? null}
                       onResult={(result) => handleDocResult(activeDocType, result)}
                       inputIdPrefix={`full-${activeDocType}`}
                     />
-                    {docVerifyStatus[activeDocType] && (
-                      <p className="text-[10px] mt-2" style={{ color: docVerifyStatus[activeDocType] === 'failed' ? '#DC2626' : docVerifyStatus[activeDocType] === 'synced' ? '#15803D' : '#78716C' }}>
-                        {docVerifyStatus[activeDocType] === 'pending' && 'Saving verification…'}
-                        {docVerifyStatus[activeDocType] === 'synced' && 'Verification saved to server ✓'}
-                        {docVerifyStatus[activeDocType] === 'failed' && 'Could not save verification to server'}
+                    {docSaveStatus[activeDocType] && (
+                      <p className="text-[10px] mt-2" style={{ color: docSaveStatus[activeDocType] === 'failed' ? '#DC2626' : docSaveStatus[activeDocType] === 'synced' ? '#15803D' : '#78716C' }}>
+                        {docSaveStatus[activeDocType] === 'pending' && drt(DR.common.savePending, lang)}
+                        {docSaveStatus[activeDocType] === 'synced' && drt(DR.common.saveDone, lang)}
+                        {docSaveStatus[activeDocType] === 'failed' && drt(DR.common.saveFailed, lang)}
                       </p>
                     )}
                   </div>
 
-                  <NameConsistencyCard lang={toDocCheckLang(lang)} profileName={profileData.fullName || '—'} comparisons={nameComparisons} onGoToDocument={(t) => setSelectedDocType(t)} />
+                  <NameConsistencyCard lang={lang} profileName={profileData.fullName || '—'} comparisons={nameComparisons} onGoToDocument={(t) => setSelectedDocType(t)} />
 
-                  <ReadinessSummary lang={toDocCheckLang(lang)} score={docReadinessScore} />
+                  <ReadinessSummary lang={lang} score={docReadinessScore} />
 
                   {currentApplicationId && (
                     <div className="bg-white border border-[#E7E0D8] rounded-[10px] p-4">
@@ -2152,7 +2111,7 @@ Place: ${profileData.state}`
                     </div>
                   )}
 
-                  <p className="text-[10px] text-[#A8A29E] leading-[1.5]">{drt(DR.common.disclaimerNote, toDocCheckLang(lang))}</p>
+                  <p className="text-[10px] text-[#A8A29E] leading-[1.5]">{drt(DR.common.disclaimerNote, lang)}</p>
                 </div>
               </div>
             </div>

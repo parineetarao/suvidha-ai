@@ -5,28 +5,21 @@ import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from 'react';
 import { ScanLine } from 'lucide-react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import type { DocLang as DocCheckLang, DocumentReadinessResult, DocumentType, NameComparison } from '@/lib/document-readiness/types';
+import type { DocumentReadinessResult, DocumentType, NameComparison } from '@/lib/document-readiness/types';
+import { documentLabel } from '@/lib/document-readiness/document-registry';
 import { DR, drt } from '@/lib/document-readiness/translations';
 import { compareNames } from '@/lib/document-readiness/name-matching';
 import { DocumentReadinessCheck } from '@/components/document-readiness/DocumentReadinessCheck';
 import { NameConsistencyCard } from '@/components/document-readiness/NameConsistencyCard';
 import { ReadinessSummary } from '@/components/document-readiness/ReadinessSummary';
-import type { ReadinessScoreOutput } from '@/lib/document-readiness/readiness-score';
+import { hasDocumentToCheck } from '@/lib/document-readiness/requirements';
+import { computeReadinessScore } from '@/lib/document-readiness/readiness-score';
 import { transcribeAudio, type VoiceLanguage } from '@/lib/voice';
 import { ApiError } from '@/lib/api-client';
 import { useAuth } from '@/lib/auth-context';
 import { synthesizeSpeech } from '@/lib/tts';
 import { searchSchemesFromVoiceText, type RealSchemeMatch, type ParsedVoiceProfile } from '@/lib/scheme-voice-search';
 import { getScheme as apiGetScheme } from '@/lib/api';
-
-// The document-readiness subsystem (drt/DR, NameConsistencyCard, ReadinessSummary,
-// DocumentReadinessCheck) has its own separate translation dictionary scoped to
-// only 3 languages — expanding that content to 10 languages is out of scope here.
-// Any of the 7 newly-added UI languages falls back to Hindi for that subsystem only;
-// everything else in this file (uiStrings/greetings/botResponses) is fully 10-language.
-function toDocCheckLang(lang: UiLang): DocCheckLang {
-  return lang === 'mr-IN' || lang === 'en-IN' ? lang : 'hi-IN';
-}
 
 const UI_LANG_TO_VOICE_LANG: Record<string, VoiceLanguage> = {
   'en-IN': 'en',
@@ -45,16 +38,31 @@ function toVoiceLanguage(uiLang: string): VoiceLanguage {
   return UI_LANG_TO_VOICE_LANG[uiLang] ?? 'hi';
 }
 
+/** Document types for the ids in documentData. */
+const SIMPLE_DOC_TYPES: Record<string, DocumentType> = {
+  aadhaar: 'aadhaar',
+  passbook: 'bank_passbook',
+  khasra: 'land_record',
+  mobile: 'mobile_linked',
+  photo: 'passport_photo',
+  ration: 'ration_card',
+  marriage: 'marriage_certificate',
+  marksheet: 'marksheet',
+  bonafide: 'bonafide_letter',
+  income: 'income_certificate',
+  age: 'age_proof',
+  pan: 'pan_card',
+  business_reg: 'udyam_registration',
+};
+
 function mapSimpleDocIdToType(id: string): DocumentType {
-  switch (id) {
-    case 'aadhaar': return 'aadhaar';
-    case 'passbook': return 'bank_passbook';
-    case 'khasra': return 'land_record';
-    case 'photo': return 'passport_photo';
-    case 'ration': return 'ration_card';
-    case 'income': return 'income_certificate';
-    default: return 'other';
-  }
+  return SIMPLE_DOC_TYPES[id] ?? 'other';
+}
+
+// docLocationMap has 3 languages only; the others fall back to Hindi.
+type DocOfficeLang = 'hi-IN' | 'mr-IN' | 'en-IN';
+function toDocOfficeLang(lang: UiLang): DocOfficeLang {
+  return lang === 'mr-IN' || lang === 'en-IN' ? lang : 'hi-IN';
 }
 
 type ConversationStage = 'greeting' | 'waiting' | 'processing' | 'results_shown';
@@ -1799,6 +1807,8 @@ const documentData = {
 function getDocName(doc: DocumentItem, lang: UiLang): string {
   if (lang === 'en-IN') return doc.nameEnglish;
   if (lang === 'mr-IN') return doc.nameMr;
+  const type = mapSimpleDocIdToType(doc.id);
+  if (lang !== 'hi-IN' && type !== 'other') return documentLabel(type, lang);
   return doc.nameHindi;
 }
 function getDocTip(doc: DocumentItem, lang: UiLang): string {
@@ -1847,7 +1857,7 @@ const visitScripts = {
   },
 };
 
-const docLocationMap: Record<string, Record<DocCheckLang, string>> = {
+const docLocationMap: Record<string, Record<DocOfficeLang, string>> = {
   aadhaar: { 'hi-IN': 'आधार केंद्र या Post Office', 'mr-IN': 'आधार केंद्र किंवा पोस्ट ऑफिस', 'en-IN': 'Aadhaar Centre or Post Office' },
   passbook: { 'hi-IN': 'नज़दीकी बैंक शाखा', 'mr-IN': 'जवळची बँक शाखा', 'en-IN': 'Nearest bank branch' },
   khasra: { 'hi-IN': 'पटवारी कार्यालय या तहसील', 'mr-IN': 'तलाठी कार्यालय किंवा तहसील', 'en-IN': 'Patwari office or Tehsil office' },
@@ -1920,7 +1930,7 @@ function DocVisualCard({
 
   const handleWhereClick = () => {
     const locMap = docLocationMap[doc.id] ?? docLocationMap.default;
-    const loc = locMap[toDocCheckLang(lang)] ?? locMap['hi-IN'];
+    const loc = locMap[toDocOfficeLang(lang)] ?? locMap['hi-IN'];
     addMsg({ type: 'bot', text: resp.docWhere(loc), timestamp: getTime() });
   };
 
@@ -1994,7 +2004,7 @@ function DocVisualCard({
         {status === 'yes' && (
           <div className="space-y-1">
             <div className="text-center py-1.5 text-[11px] text-[#15803D] font-bold bg-[#F0FDF4] border border-[#BBF7D0] rounded-md">{ui.readyStrip}</div>
-            {readinessResult ? (
+            {!hasDocumentToCheck(mapSimpleDocIdToType(doc.id)) ? null : readinessResult ? (
               <button
                 type="button"
                 onClick={() => onOpenCheck(doc.id)}
@@ -2006,7 +2016,7 @@ function DocVisualCard({
                 }}
               >
                 <ScanLine size={11} aria-hidden="true" />
-                {drt(DR.status[readinessResult.status], toDocCheckLang(lang))}
+                {drt(DR.status[readinessResult.status], lang)}
               </button>
             ) : (
               <button
@@ -2015,7 +2025,7 @@ function DocVisualCard({
                 className="w-full flex items-center justify-center gap-1 py-1.5 text-[10px] font-bold rounded-md border border-[#FED7AA] bg-[#FFF8F1] text-[#C2570A] hover:bg-[#FFEEDC]"
               >
                 <ScanLine size={11} aria-hidden="true" />
-                {drt(DR.common.checkDocument, toDocCheckLang(lang))}
+                {drt(DR.common.checkDocument, lang)}
               </button>
             )}
           </div>
@@ -2079,34 +2089,15 @@ function DocCheckCard({
 
   const nameComparisons: NameComparison[] = docs
     .map((d) => ({ doc: d, result: readinessResults[d.id] }))
-    .filter((x): x is { doc: DocumentItem; result: DocumentReadinessResult } => !!x.result && !!x.result.extractedName)
+    .filter((x): x is { doc: DocumentItem; result: DocumentReadinessResult } => !!x.result && !!x.result.extractedName && x.result.typeMatch !== 'mismatch')
     .map(({ doc, result }) => {
       const cmp = compareNames(userName, result.extractedName);
       return { documentType: mapSimpleDocIdToType(doc.id), extractedName: result.extractedName ?? '', label: cmp.label, similarity: cmp.similarity };
     });
 
-  const checkedDocsForScore = docs.filter((d) => docCheckState[d.id] === 'yes');
+  const checkedDocsForScore = docs.filter((d) => docCheckState[d.id] === 'yes' && hasDocumentToCheck(mapSimpleDocIdToType(d.id)));
   const anyReadinessChecked = checkedDocsForScore.some((d) => readinessResults[d.id]);
-
-  const simpleScore: ReadinessScoreOutput = (() => {
-    let score = 100;
-    let ready = 0, attention = 0, checkedN = 0;
-    checkedDocsForScore.forEach((d) => {
-      const r = readinessResults[d.id];
-      if (!r) { score -= 20; return; }
-      checkedN++;
-      if (r.status === 'ready') { ready++; return; }
-      attention++;
-      if (r.status === 'unclear' || r.status === 'error') { score -= 10; return; }
-      r.issues.forEach((issue) => {
-        score -= issue.code === 'doc_type_mismatch' ? 20 : issue.code === 'certificate_outdated' ? 15 : issue.severity === 'critical' ? 10 : 5;
-      });
-    });
-    score -= nameComparisons.filter((c) => c.label === 'mismatch').length * 15;
-    score = Math.max(0, Math.min(100, Math.round(score)));
-    const band: ReadinessScoreOutput['band'] = score >= 80 ? 'ready' : score >= 55 ? 'review' : 'fix';
-    return { score, band, documentsRequired: checkedDocsForScore.length, documentsChecked: checkedN, documentsReady: ready, documentsNeedingAttention: attention };
-  })();
+  const simpleScore = computeReadinessScore(checkedDocsForScore.map((d) => ({ required: true, result: readinessResults[d.id] })));
 
   return (
     <div className="self-start w-full max-w-[680px]">
@@ -2136,8 +2127,8 @@ function DocCheckCard({
         </div>
 
         <div className="bg-[#EFF6FF] border border-[#BFDBFE] rounded-[7px] py-2 px-2.5 mb-3.5">
-          <p className="text-[10px] text-[#1D4ED8] leading-[1.5]">{drt(DR.common.purposeStatement, toDocCheckLang(lang))}</p>
-          <p className="text-[10px] text-[#1D4ED8] leading-[1.5] mt-1 opacity-80">{drt(DR.common.safetyNotice, toDocCheckLang(lang))}</p>
+          <p className="text-[10px] text-[#1D4ED8] leading-[1.5]">{drt(DR.common.purposeStatement, lang)}</p>
+          <p className="text-[10px] text-[#1D4ED8] leading-[1.5] mt-1 opacity-80">{drt(DR.common.safetyNotice, lang)}</p>
         </div>
 
         <div className="doc-scroll flex gap-2.5 overflow-x-auto pb-2" style={{ WebkitOverflowScrolling: 'touch' }}>
@@ -2160,20 +2151,20 @@ function DocCheckCard({
 
         {anyReadinessChecked && (
           <div className="space-y-2.5 mt-3">
-            <NameConsistencyCard lang={toDocCheckLang(lang)} profileName={userName || '—'} comparisons={nameComparisons} compact />
-            <ReadinessSummary lang={toDocCheckLang(lang)} score={simpleScore} compact />
+            <NameConsistencyCard lang={lang} profileName={userName || '—'} comparisons={nameComparisons} compact />
+            <ReadinessSummary lang={lang} score={simpleScore} compact />
           </div>
         )}
 
         <Dialog open={!!openDocId} onOpenChange={(open) => !open && setOpenDocId(null)}>
           <DialogContent className="max-w-[420px] max-h-[85vh] overflow-y-auto bg-white p-5">
             <DialogHeader>
-              <DialogTitle className="sr-only">{openDoc ? getDocName(openDoc, lang) : drt(DR.common.title, toDocCheckLang(lang))}</DialogTitle>
+              <DialogTitle className="sr-only">{openDoc ? getDocName(openDoc, lang) : drt(DR.common.title, lang)}</DialogTitle>
             </DialogHeader>
             {openDoc && (
               <DocumentReadinessCheck
                 key={openDoc.id}
-                lang={toDocCheckLang(lang)}
+                lang={lang}
                 documentType={mapSimpleDocIdToType(openDoc.id)}
                 displayLabel={getDocName(openDoc, lang)}
                 expectedProfileName={userName || undefined}
@@ -2273,7 +2264,7 @@ function DocCheckCard({
                         {getDocName(d, lang)}
                         <span className="text-[11px] text-[#A8A29E] font-normal">
                           {' '}
-                          → {(docLocationMap[d.id] ?? docLocationMap.default)[toDocCheckLang(lang)]}
+                          → {(docLocationMap[d.id] ?? docLocationMap.default)[toDocOfficeLang(lang)]}
                         </span>
                       </span>
                     </li>
@@ -2284,7 +2275,7 @@ function DocCheckCard({
                   className="w-full bg-[#D97706] text-white rounded-[9px] py-2.5 text-[13px] font-bold border-none cursor-pointer"
                   onClick={() =>
                     window.open(
-                      `https://www.google.com/maps/search/${encodeURIComponent((docLocationMap[missingDocs[0].id] ?? docLocationMap.default)[toDocCheckLang(lang)])}`,
+                      `https://www.google.com/maps/search/${encodeURIComponent((docLocationMap[missingDocs[0].id] ?? docLocationMap.default)[toDocOfficeLang(lang)])}`,
                       '_blank'
                     )
                   }

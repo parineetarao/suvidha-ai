@@ -23,21 +23,31 @@ from app.services.scheme_lookup import find_published_scheme
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/schemes", tags=["scheme-kit"])
 
+# The first match wins. Same ids and patterns as LABEL_PATTERNS in
+# frontend/lib/document-readiness/document-registry.ts, where a test compares the two.
 _DOC_TYPES = [(t, re.compile(p, re.I)) for t, p in [
     ("bank_passbook", r"passbook|ifsc|cancel+ed cheque|bank\s*(?:account|statement|details|pass)"),
+    ("udyam_registration", r"udyam|udyog\s*aadhaar|msme\s*(?:registration|certificate)"),
     ("aadhaar", r"aadhaar|aadhar|\buid\b"),
     ("pan_card", r"\bpan\b"),
     ("income_certificate", r"income\s*(?:certificate|proof)|salary\s*(?:certificate|slip)"),
     ("caste_certificate", r"caste|scheduled\s*(?:caste|tribe)|\bsc\b|\bst\b|\bobc\b|tribe\s*certificate"),
     ("domicile_certificate", r"domicile|residen|nativity|native\s*certificate"),
+    ("job_card", r"job\s*card|nrega"),
+    ("eshram_card", r"e[\s-]?shram"),
     ("ration_card", r"ration|\bbpl\b|antyodaya"),
-    ("age_proof", r"age\s*proof|date\s*of\s*birth|birth\s*certificate|school\s*leaving"),
+    ("birth_certificate", r"birth\s*certificate"),
+    ("age_proof", r"age\s*proof|date\s*of\s*birth|school\s*leaving"),
     ("land_record", r"\bland\b|7/12|khasra|khatauni|patta|survey\s*number"),
     ("disability_certificate", r"disab|udid|divyang|handicap"),
     ("death_certificate", r"death\s*certificate|husband.*death"),
     ("marriage_certificate", r"marriage|wedding"),
-    ("education_certificate", r"marksheet|mark\s*sheet|result|degree|admission|bonafide|enrol|school|college|fee\s*receipt"),
+    ("marksheet", r"mark\s*-?\s*sheet|statement\s*of\s*marks"),
+    ("bonafide_letter", r"bona\s*-?\s*fide|admission\s*(?:letter|proof)"),
+    ("education_certificate", r"result|degree|admission|enrol|school|college|fee\s*receipt"),
     ("voter_id", r"voter"),
+    ("driving_licence", r"driving\s*licen[cs]e"),
+    ("passport", r"passport(?![\s-]*(?:size|photo))"),
     ("passport_photo", r"photo"),
     ("mobile_linked", r"mobile\s*number|phone\s*number"),
 ]]
@@ -105,7 +115,7 @@ def _kit_english(s):
         add("land_ownership", "Land ownership", "select", "farmer",
             [{"value": "owner", "label": "Owner"}, {"value": "tenant", "label": "Tenant"},
              {"value": "sharecropper", "label": "Sharecropper"}])
-    if "student" in occ or "education_certificate" in types:
+    if "student" in occ or types & {"education_certificate", "marksheet", "bonafide_letter"}:
         add("institution_name", "School or college name", "text", "student")
         add("course_or_class", "Class or course", "text", "student")
         add("last_exam_percentage", "Marks in last exam (%)", "number", "student")
