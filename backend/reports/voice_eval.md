@@ -38,17 +38,18 @@ Same transcripts before and after (large-v3-turbo, beam 5, 8 threads):
 |---|---|---|---|---|---|
 | English | 3.7% | 6.5 | 8/10 -> 10/10 | 10/10 -> 10/10 | 9/10 -> 10/10 |
 | Hindi | 6.9% | 8.3 | 3/10 -> 8/10 | 9/10 -> 10/10 | 3/10 -> 8/10 |
-| Marathi | 16.7% | 8.2 | 1/10 -> 7/10 | 9/10 -> 10/10 | 2/10 -> 6/10 |
+| Marathi | 16.7% | 8.2 | 1/10 -> 7/10 | 9/10 -> 10/10 | 2/10 -> 7/10 |
 | Gujarati | 20.7% | 12.2 | 1/10 -> 5/10 | 8/10 -> 10/10 | 1/10 -> 5/10 |
-| All | 12.0% | 8.8 | 13/40 -> 30/40 | 36/40 -> 40/40 | 15/40 -> 29/40 |
+| All | 12.0% | 8.8 | 13/40 -> 30/40 | 36/40 -> 40/40 | 15/40 -> 30/40 |
 
 "Same profile" compares the eight fields of `parse_profile`; widow, student and housing are read with
 `rule_profile.extract`. What still fails is mostly a wrong transcript ("55-60" for 45, "15,000" for 50 thousand,
 Gujarati sentences cut off at the end). "साथ साल" for 60 is left unread because it could as well be सात. A few repairs
 are a list of misspellings seen in these 40 clips (`_HEARD_AS`), so real voices will score lower than this table.
-Run over the 6,096 Hindi, Marathi and Gujarati words of the scheme texts, the repair changed 17, each to another
-spelling of the same word. The written Marathi and Gujarati sentence 10 is itself not fully read: "शिवणकाम" and
-"સિલાઈ" (tailoring) are in no word list.
+Run over the 6,096 Hindi, Marathi and Gujarati words of the scheme texts, the repair changed 16, each to another
+spelling of the same word. Tailoring in Marathi ("शिवणकाम") and Gujarati
+("સિલાઈ") was in no word list at first and has been added: all 40 written sentences are now fully read, and the
+Marathi transcript "शिवन काम" is read too (the counts above include it). The Gujarati transcript "સીલાયનો" is not.
 
 Speed, all 40 clips per setting, with the repair:
 
