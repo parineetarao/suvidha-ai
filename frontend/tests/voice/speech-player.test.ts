@@ -72,6 +72,26 @@ describe('speak', () => {
   })
 })
 
+describe('the browser voice, when the server fails', () => {
+  async function fallBack(lang: string) {
+    const spoken: { lang: string; rate: number; onend?: () => void }[] = []
+    vi.stubGlobal('SpeechSynthesisUtterance', class { constructor(public text: string) {} })
+    vi.stubGlobal('window', {
+      speechSynthesis: { getVoices: () => [{ lang: 'en-US' }, { lang: 'hi-IN' }], speak: (u: (typeof spoken)[0]) => spoken.push(u), cancel: () => {} },
+    })
+    void player.speak('text', lang)
+    requests[0].reject(new Error('502'))
+    await tick()
+    return spoken
+  }
+  it('uses a voice of the same language at a normal pace', async () => {
+    expect(await fallBack('hi-IN')).toMatchObject([{ lang: 'hi-IN', rate: 0.95 }])
+  })
+  it('stays silent rather than read Gujarati with an English voice', async () => {
+    expect(await fallBack('gu-IN')).toHaveLength(0)
+  })
+})
+
 describe('stopSpeaking', () => {
   it('stops the line playing, drops the lines waiting and cancels downloads', async () => {
     void player.speak('playing', 'hi-IN')
@@ -94,6 +114,17 @@ describe('stopSpeaking', () => {
     requests[0].resolve(new Blob())
     await tick()
     expect(FakeAudio.playing).toHaveLength(0)
+  })
+
+  it('downloads a line again when it is repeated right after a stop', async () => {
+    void player.speak('again', 'gu-IN')
+    player.stopSpeaking()
+    void player.speak('again', 'gu-IN')
+    expect(requests).toHaveLength(2)
+    requests[0].reject(new Error('aborted'))
+    requests[1].resolve(new Blob())
+    await tick()
+    expect(FakeAudio.playing).toHaveLength(1)
   })
 
   it('cancels lines scheduled for later, and speaking works again afterwards', async () => {

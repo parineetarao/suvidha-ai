@@ -18,7 +18,7 @@ let generation = 0 // raised by stopSpeaking(); work started under an older numb
 let muted = false
 let queue: Promise<void> = Promise.resolve()
 let endCurrent: (() => void) | null = null
-const downloads = new Set<AbortController>()
+const downloads = new Map<string, AbortController>() // by clip key
 const timers = new Set<ReturnType<typeof setTimeout>>()
 
 // Greetings and prompts repeat: keep the last few clips.
@@ -30,10 +30,14 @@ function fetchClip(text: string, lang: string): Promise<Blob> {
   const cached = clips.get(key)
   if (cached) return cached
   const controller = new AbortController()
-  downloads.add(controller)
-  const clip = synthesizeSpeech(text, toVoiceLanguage(lang), controller.signal).finally(() => downloads.delete(controller))
+  downloads.set(key, controller)
+  const clip = synthesizeSpeech(text, toVoiceLanguage(lang), controller.signal).finally(() => {
+    if (downloads.get(key) === controller) downloads.delete(key)
+  })
   clips.set(key, clip)
-  clip.catch(() => clips.delete(key)) // a failed download is tried again next time
+  clip.catch(() => {
+    if (clips.get(key) === clip) clips.delete(key) // a failed download is tried again next time
+  })
   if (clips.size > CLIP_LIMIT) clips.delete(clips.keys().next().value as string)
   return clip
 }
@@ -58,10 +62,18 @@ function playBlob(blob: Blob): Promise<void> {
 function playWithBrowserVoice(text: string, lang: string): Promise<void> {
   const synth = typeof window === 'undefined' ? undefined : window.speechSynthesis
   if (!synth) return Promise.resolve()
+  // Without a voice for the language the browser reads the text with another
+  // language's voice, which is gibberish: silence is better.
+  const voices = synth.getVoices()
+  const base = lang.slice(0, 2).toLowerCase()
+  const inLanguage = voices.filter((v) => v.lang.toLowerCase().startsWith(base))
+  const voice = inLanguage.find((v) => v.lang.replace('_', '-') === lang) ?? inLanguage[0]
+  if (voices.length > 0 && !voice) return Promise.resolve()
   return new Promise((resolve) => {
     const utterance = new SpeechSynthesisUtterance(text)
     utterance.lang = lang
-    utterance.rate = lang === 'en-IN' ? 0.95 : 0.82
+    if (voice) utterance.voice = voice
+    utterance.rate = 0.95 // close to the pace of the server's audio, in every language
     const done = () => {
       if (endCurrent === done) endCurrent = null
       resolve()
@@ -117,7 +129,10 @@ export function stopSpeaking(): void {
   generation += 1
   timers.forEach(clearTimeout)
   timers.clear()
-  downloads.forEach((controller) => controller.abort())
+  downloads.forEach((controller, key) => {
+    controller.abort()
+    clips.delete(key) // the same line may be spoken again right away: it needs a new download
+  })
   downloads.clear()
   endCurrent?.()
   if (typeof window !== 'undefined') window.speechSynthesis?.cancel()

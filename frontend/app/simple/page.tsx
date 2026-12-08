@@ -16,9 +16,10 @@ import { hasDocumentToCheck } from '@/lib/document-readiness/requirements';
 import { computeReadinessScore } from '@/lib/document-readiness/readiness-score';
 import { MAX_RECORDING_MS, MIN_TRANSCRIPT_CONFIDENCE, PICKER_LANGUAGES, loadSavedLanguage, saveLanguage, toVoiceLanguage, transcribeAudio } from '@/lib/voice';
 import { setSpeechMuted, speak, stopSpeaking } from '@/lib/speech-player';
-import { addFollowUp, canListenInBrowser, listenInBrowser, nothingUnderstood } from '@/lib/speech-input';
-import { searchSchemesFromVoiceText, type RealSchemeMatch, type ParsedVoiceProfile } from '@/lib/scheme-voice-search';
-import { getScheme as apiGetScheme } from '@/lib/api';
+import { addFollowUp, canListenInBrowser, listenInBrowser } from '@/lib/speech-input';
+import { getScheme as apiGetScheme, searchSchemes, understandQuery, type SchemeMatch as RealSchemeMatch } from '@/lib/api';
+import { SchemeResults, orderResults, spokenScheme, type Brief, type Match } from '@/components/simple/scheme-results';
+import { fill, resultStrings } from '@/components/simple/scheme-strings';
 import Link from 'next/link';
 import { useAuth } from '@/lib/auth-context';
 
@@ -71,8 +72,9 @@ type Message = {
   lang?: string;
   timestamp: string;
   realResults?: RealSchemeMatch[];
-  parsedProfile?: ParsedVoiceProfile;
-  missingFields?: string[];
+  // The search text and language the results are for; a language change searches again.
+  resultsQuery?: string;
+  resultsLang?: string;
   // Marks the two pre-conversation greeting bubbles. Their text is looked
   // up live from `greetings[current language]` at render time (see the
   // message-list render below) instead of being frozen in as plain `text`
@@ -850,7 +852,7 @@ const greetings: Record<UiLang, { msg1: string; msg2: string }> = {
 
 const botResponses = {
   'hi-IN': {
-    processing: 'ठीक है, आपकी जानकारी के आधार पर, यहाँ कुछ योजनाएँ हैं:',
+    processing: 'ये योजनाएँ आपकी प्रोफ़ाइल से मेल खाती हैं:',
     prepPromptText: 'CSC जाने से पहले क्या मैं आपको दस्तावेज़ जाँच में मदद करूं?',
     prepDecline: 'ठीक है। जब तैयार हों तब नीचे CSC खोजें दबाएं।',
     cscOpened: 'Google Maps खुल गया — नज़दीकी CSC केंद्र दिखाए गए हैं।',
@@ -859,7 +861,7 @@ const botResponses = {
     docWhere: (location: string) => 'यह यहाँ मिलेगा: ' + location,
   },
   'mr-IN': {
-    processing: 'ठीक आहे, तुमच्या माहितीच्या आधारावर, येथे काही योजना आहेत:',
+    processing: 'या योजना तुमच्या प्रोफाइलशी जुळतात:',
     prepPromptText: 'CSC ला जाण्यापूर्वी मी तुम्हाला कागदपत्र तपासणीत मदत करू का?',
     prepDecline: 'ठीक आहे। तयार असाल तेव्हा खाली CSC शोधा दाबा।',
     cscOpened: 'Google Maps उघडले — जवळचे CSC केंद्र दाखवले आहेत।',
@@ -868,7 +870,7 @@ const botResponses = {
     docWhere: (location: string) => 'हे येथे मिळेल: ' + location,
   },
   'en-IN': {
-    processing: 'Based on your information, here are some schemes for you:',
+    processing: 'These are the schemes matching your profile:',
     prepPromptText: 'Before going to the CSC, shall I help you with a document check?',
     prepDecline: 'Okay. When you are ready, tap Find Nearest CSC below.',
     cscOpened: 'Google Maps opened — nearby CSC centres are shown.',
@@ -877,7 +879,7 @@ const botResponses = {
     docWhere: (location: string) => 'You can get this at: ' + location,
   },
   'ta-IN': {
-    processing: 'சரி, உங்கள் தகவலின் அடிப்படையில், இங்கே சில திட்டங்கள் உள்ளன:',
+    processing: 'உங்கள் சுயவிவரத்துடன் பொருந்தும் திட்டங்கள் இவை:',
     prepPromptText: 'CSC-க்குச் செல்வதற்கு முன், ஆவண சரிபார்ப்பில் உங்களுக்கு உதவவா?',
     prepDecline: 'சரி. தயாராகும்போது கீழே CSC தேடு என்பதை அழுத்தவும்.',
     cscOpened: 'Google Maps திறக்கப்பட்டது — அருகிலுள்ள CSC மையங்கள் காட்டப்பட்டுள்ளன.',
@@ -886,7 +888,7 @@ const botResponses = {
     docWhere: (location: string) => 'இது இங்கே கிடைக்கும்: ' + location,
   },
   'te-IN': {
-    processing: 'సరే, మీ సమాచారం ఆధారంగా, ఇక్కడ కొన్ని పథకాలు ఉన్నాయి:',
+    processing: 'మీ ప్రొఫైల్‌కు సరిపోయే పథకాలు ఇవి:',
     prepPromptText: 'CSC‌కి వెళ్లే ముందు, పత్రాల తనిఖీలో నేను మీకు సహాయం చేయనా?',
     prepDecline: 'సరే. సిద్ధమైనప్పుడు క్రింద CSC వెతకండి నొక్కండి.',
     cscOpened: 'Google Maps తెరవబడింది — సమీప CSC కేంద్రాలు చూపబడ్డాయి.',
@@ -895,7 +897,7 @@ const botResponses = {
     docWhere: (location: string) => 'ఇది ఇక్కడ దొరుకుతుంది: ' + location,
   },
   'kn-IN': {
-    processing: 'ಸರಿ, ನಿಮ್ಮ ಮಾಹಿತಿಯ ಆಧಾರದ ಮೇಲೆ, ಇಲ್ಲಿ ಕೆಲವು ಯೋಜನೆಗಳಿವೆ:',
+    processing: 'ನಿಮ್ಮ ಪ್ರೊಫೈಲ್‌ಗೆ ಹೊಂದುವ ಯೋಜನೆಗಳು ಇವು:',
     prepPromptText: 'CSC‌ಗೆ ಹೋಗುವ ಮೊದಲು, ದಾಖಲೆ ಪರಿಶೀಲನೆಯಲ್ಲಿ ನಾನು ನಿಮಗೆ ಸಹಾಯ ಮಾಡಲೇ?',
     prepDecline: 'ಸರಿ. ಸಿದ್ಧರಾದಾಗ ಕೆಳಗೆ CSC ಹುಡುಕಿ ಒತ್ತಿ.',
     cscOpened: 'Google Maps ತೆರೆಯಲಾಗಿದೆ — ಹತ್ತಿರದ CSC ಕೇಂದ್ರಗಳನ್ನು ತೋರಿಸಲಾಗಿದೆ.',
@@ -904,7 +906,7 @@ const botResponses = {
     docWhere: (location: string) => 'ಇದು ಇಲ್ಲಿ ಸಿಗುತ್ತದೆ: ' + location,
   },
   'ml-IN': {
-    processing: 'ശരി, നിങ്ങളുടെ വിവരങ്ങളുടെ അടിസ്ഥാനത്തിൽ, ഇതാ ചില പദ്ധതികൾ:',
+    processing: 'നിങ്ങളുടെ പ്രൊഫൈലുമായി യോജിക്കുന്ന പദ്ധതികൾ ഇവയാണ്:',
     prepPromptText: 'CSC‌യിലേക്ക് പോകുന്നതിന് മുമ്പ്, രേഖ പരിശോധനയിൽ ഞാൻ നിങ്ങളെ സഹായിക്കട്ടെ?',
     prepDecline: 'ശരി. തയ്യാറാകുമ്പോൾ താഴെ CSC കണ്ടെത്തുക അമർത്തുക.',
     cscOpened: 'Google Maps തുറന്നു — അടുത്തുള്ള CSC കേന്ദ്രങ്ങൾ കാണിച്ചിരിക്കുന്നു.',
@@ -913,7 +915,7 @@ const botResponses = {
     docWhere: (location: string) => 'ഇത് ഇവിടെ ലഭിക്കും: ' + location,
   },
   'bn-IN': {
-    processing: 'ঠিক আছে, আপনার তথ্যের ভিত্তিতে, এখানে কিছু প্রকল্প রয়েছে:',
+    processing: 'এই প্রকল্পগুলি আপনার প্রোফাইলের সঙ্গে মেলে:',
     prepPromptText: 'CSC‌তে যাওয়ার আগে, নথি পরীক্ষায় আমি কি আপনাকে সাহায্য করব?',
     prepDecline: 'ঠিক আছে। প্রস্তুত হলে নিচে CSC খুঁজুন চাপুন।',
     cscOpened: 'Google Maps খোলা হয়েছে — নিকটতম CSC কেন্দ্রগুলো দেখানো হয়েছে।',
@@ -922,7 +924,7 @@ const botResponses = {
     docWhere: (location: string) => 'এটি এখানে পাওয়া যাবে: ' + location,
   },
   'gu-IN': {
-    processing: 'ઠીક છે, તમારી માહિતીના આધારે, અહીં કેટલીક યોજનાઓ છે:',
+    processing: 'આ યોજનાઓ તમારી પ્રોફાઇલ સાથે મેળ ખાય છે:',
     prepPromptText: 'CSC પર જતા પહેલા, શું હું તમને દસ્તાવેજ ચકાસણીમાં મદદ કરું?',
     prepDecline: 'ઠીક છે. તૈયાર થાઓ ત્યારે નીચે CSC શોધો દબાવો.',
     cscOpened: 'Google Maps ખૂલી ગયું — નજીકના CSC કેન્દ્રો બતાવવામાં આવ્યા છે.',
@@ -931,7 +933,7 @@ const botResponses = {
     docWhere: (location: string) => 'આ અહીં મળશે: ' + location,
   },
   'pa-IN': {
-    processing: 'ਠੀਕ ਹੈ, ਤੁਹਾਡੀ ਜਾਣਕਾਰੀ ਦੇ ਆਧਾਰ ਤੇ, ਇੱਥੇ ਕੁਝ ਯੋਜਨਾਵਾਂ ਹਨ:',
+    processing: 'ਇਹ ਯੋਜਨਾਵਾਂ ਤੁਹਾਡੀ ਪ੍ਰੋਫ਼ਾਈਲ ਨਾਲ ਮੇਲ ਖਾਂਦੀਆਂ ਹਨ:',
     prepPromptText: 'CSC ਜਾਣ ਤੋਂ ਪਹਿਲਾਂ, ਕੀ ਮੈਂ ਤੁਹਾਡੀ ਦਸਤਾਵੇਜ਼ ਜਾਂਚ ਵਿੱਚ ਮਦਦ ਕਰਾਂ?',
     prepDecline: 'ਠੀਕ ਹੈ। ਜਦੋਂ ਤਿਆਰ ਹੋਵੋ ਤਾਂ ਹੇਠਾਂ CSC ਲੱਭੋ ਦਬਾਓ।',
     cscOpened: 'Google Maps ਖੁੱਲ੍ਹ ਗਿਆ — ਨਜ਼ਦੀਕੀ CSC ਕੇਂਦਰ ਦਿਖਾਏ ਗਏ ਹਨ।',
@@ -1054,7 +1056,8 @@ const CONFIRM_SECONDS = 3;
 const LOGIN_LABEL: Partial<Record<UiLang, string>> = {
   'hi-IN': 'लॉग इन', 'mr-IN': 'लॉग इन', 'en-IN': 'Log in', 'gu-IN': 'લૉગ ઇન',
 };
-const MAX_QUERY_LENGTH = 1000; // POST /schemes/voice-search takes no more
+const MAX_QUERY_LENGTH = 500; // POST /schemes/smart-search takes no more
+const SEARCH_LIMIT = 50; // the most smart-search returns; the list shows them 5, then 10 at a time
 const DETAILS_TO_ASK = ['state', 'occupation', 'age', 'income', 'category'];
 type VoiceFlowStrings = { heard: (seconds: number) => string; searchNow: string; edit: string; askDetails: string };
 const VOICE_FLOW: Partial<Record<UiLang, VoiceFlowStrings>> & { 'hi-IN': VoiceFlowStrings } = {
@@ -2339,32 +2342,49 @@ export default function SimpleModePage() {
   const hasSpokenGreetingRef = useRef(false);
   const greetingStartedRef = useRef(false);
 
+  const greetingShownRef = useRef(false); // both greeting bubbles are on screen
+  const mountedRef = useRef(false);
+
+  // Everything the bot says goes through here. The newest message replaces
+  // whatever was being said, and nothing is said while the page is out of sight.
+  const say = useCallback((text: string, options?: { force?: boolean }) => {
+    stopSpeaking();
+    if (mountedRef.current && !document.hidden) void speak(text, selectedLangRef.current, options);
+  }, []);
+
+  // The greeting is said once, while it is on screen. Browsers block sound
+  // until the first click or key press, so it is said at whichever comes
+  // last: the bubbles appearing, or that first gesture.
+  const speakGreeting = useCallback(() => {
+    if (hasSpokenGreetingRef.current || !greetingShownRef.current) return;
+    if (navigator.userActivation && !navigator.userActivation.hasBeenActive) return;
+    hasSpokenGreetingRef.current = true;
+    const g = greetings[resolveUiLang(selectedLangRef.current)];
+    say(`${g.msg1} ${g.msg2}`);
+  }, [say]);
+
   useEffect(() => {
     const handleFirstInteraction = (e: Event) => {
-      if (hasSpokenGreetingRef.current) return;
-      // Opening/using the language <select> is itself a click — if that's
-      // the very first gesture on the page (the common case: it's the first
-      // thing a new user touches), this used to lock in whatever language
-      // was selected BEFORE the user picked one (the default), and then
-      // never speak again for the rest of the session since this listener
-      // only ever fires once. handleLanguageChange now owns speaking the
-      // greeting for that gesture instead, with the language the user
-      // actually chose — so skip it here and wait for a real gesture.
+      // Opening the language list is not a reason to speak the old language:
+      // handleLanguageChange says the greeting in the one that is picked.
       if (e.target instanceof Element && e.target.closest('select')) return;
-      hasSpokenGreetingRef.current = true;
-      const lang = selectedLangRef.current as UiLang;
-      const g = greetings[lang] || greetings['hi-IN'];
-      speak(g.msg1, lang);
-      speak(g.msg2, lang);
+      speakGreeting();
     };
     window.addEventListener('click', handleFirstInteraction);
-    window.addEventListener('touchstart', handleFirstInteraction);
     window.addEventListener('keydown', handleFirstInteraction);
     return () => {
       window.removeEventListener('click', handleFirstInteraction);
-      window.removeEventListener('touchstart', handleFirstInteraction);
       window.removeEventListener('keydown', handleFirstInteraction);
     };
+  }, [speakGreeting]);
+
+  // Another tab or app in front: the messages cannot be seen, so stop.
+  useEffect(() => {
+    const onVisibility = () => {
+      if (document.hidden) stopSpeaking();
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => document.removeEventListener('visibilitychange', onVisibility);
   }, []);
 
   const nextId = () => {
@@ -2387,25 +2407,19 @@ export default function SimpleModePage() {
   }, []);
 
   // Leaving the page: stop talking and let go of the microphone.
-  useEffect(() => () => {
-    stopSpeaking();
-    setSpeechMuted(false);
-    mediaStreamRef.current?.getTracks().forEach((track) => track.stop());
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false; // an answer still on its way is not spoken on the next page
+      stopSpeaking();
+      setSpeechMuted(false);
+      mediaStreamRef.current?.getTracks().forEach((track) => track.stop());
+    };
   }, []);
 
   useEffect(() => {
     selectedLangRef.current = selectedLang;
   }, [selectedLang]);
-
-  const speakGreetingIfNeeded = useCallback(() => {
-    if (!hasSpokenGreetingRef.current) {
-      hasSpokenGreetingRef.current = true;
-      const lang = selectedLangRef.current as UiLang;
-      const g = greetings[lang] || greetings['hi-IN'];
-      speak(g.msg1, lang);
-      speak(g.msg2, lang);
-    }
-  }, []);
 
   const latestCategory = useMemo(() => {
     const lastSchemes = [...messages].reverse().find((m) => m.type === 'schemes' && m.category);
@@ -2422,10 +2436,10 @@ export default function SimpleModePage() {
   const addMsg = useCallback((partial: Omit<Message, 'id'> & { id?: number }) => {
     const newMsg = { ...partial, id: nextId() };
     setMessages(prev => [...prev, newMsg]);
-    if (newMsg.type === 'bot' && newMsg.text) {
-      speak(newMsg.text, selectedLangRef.current as UiLang);
-    }
-  }, []);
+    if (newMsg.type === 'bot' && newMsg.text) say(newMsg.text);
+    // The user has moved on: what was being said is about an older message.
+    else if (newMsg.type === 'user' || newMsg.type === 'docCheck') stopSpeaking();
+  }, [say]);
 
   const startGreeting = useCallback(() => {
     // No `text` frozen in here on purpose — greetingPart tells the renderer
@@ -2439,12 +2453,14 @@ export default function SimpleModePage() {
       const msg2 = { type: 'bot' as const, greetingPart: 2 as const, showChips: true, timestamp: getTime() };
       setMessages((prev) => [...prev, { ...msg2, id: nextId() }]);
       setConversationStage('waiting');
+      greetingShownRef.current = true;
+      speakGreeting();
     }, 1400);
     return () => {
       clearTimeout(t1);
       clearTimeout(t2);
     };
-  }, []);
+  }, [speakGreeting]);
 
   const conversationStageRef = useRef(conversationStage);
   useEffect(() => {
@@ -2494,10 +2510,12 @@ export default function SimpleModePage() {
   if (!trimmed) return
   setConfirmLeft(null)
   setInputText('')
+  hasSpokenGreetingRef.current = true // the conversation has started: too late for the greeting
   addMsg({ type: 'user', text: trimmed, timestamp: getTime() })
   setIsTyping(true)
 
-  const voiceLang = toVoiceLanguage(selectedLangRef.current)
+  const searchLang = selectedLangRef.current
+  const voiceLang = toVoiceLanguage(searchLang)
 
   // A reply to the bot's request for details is searched together with what
   // the user said before it. "New search" starts again from nothing.
@@ -2505,25 +2523,23 @@ export default function SimpleModePage() {
   saidSoFarRef.current = query
   const run = searchRunRef.current
 
-  searchSchemesFromVoiceText(query, voiceLang, 10)
-    .then(async (data) => {
+  // The same text goes to both calls: the search, and /understand, which says when the text is only a
+  // name, a greeting or noise (smart-search answers [] for that, the same as for "nothing matches").
+  Promise.all([searchSchemes(query, voiceLang, SEARCH_LIMIT), understandQuery(query, voiceLang)])
+    .then(async ([results, understood]) => {
       if (run !== searchRunRef.current) return
-      const results = data.results
-      const weak = nothingUnderstood(data.parsed_profile) && results.length === 0
-      awaitingDetailsRef.current = weak || data.missing_fields.length > 0
+      const needsDetails = understood.intent === 'needs_details'
+      awaitingDetailsRef.current = needsDetails || results.some((r) => r.reasons.some((x) => x.factor === 'missing_information'))
 
-      // Nothing about the person was understood: no schemes are recommended.
-      // The bot asks for the details instead, on screen and aloud (addMsg speaks).
-      if (weak) {
+      // Nothing about the person was understood: no schemes are shown, and the bot asks for details,
+      // on screen and aloud (addMsg speaks). The message comes from the server in the user's language.
+      if (needsDetails) {
         setTimeout(() => {
           if (run !== searchRunRef.current) return
           setIsTyping(false)
           const lang = resolveUiLang(selectedLangRef.current)
-          const labels = STRICT_MATCH_VOCAB[lang].fields
-          const asked = data.missing_fields.filter((f) => f in labels).slice(0, 4)
-          const fields = (asked.length ? asked : DETAILS_TO_ASK).map((f) => labels[f])
           const flow = VOICE_FLOW[lang] ?? VOICE_FLOW['hi-IN']
-          addMsg({ type: 'bot', text: `${flow.askDetails} ${fields.join(', ')}.`, timestamp: getTime() })
+          addMsg({ type: 'bot', text: understood.message || flow.askDetails, timestamp: getTime() })
           setConversationStage('results_shown') // shows "New search"
         }, 1200)
         return
@@ -2536,63 +2552,44 @@ export default function SimpleModePage() {
       // matching what GET /schemes/{scheme_id} expects.
       let category: SchemeCategory = 'general'
       let schemeDocs: DocumentItem[] = documentData.general
-      if (results[0]) {
+      let topBenefit: string | null = null
+      const top = orderResults(results)[0] // the first card in the list
+      if (top) {
         try {
-          const detail = await apiGetScheme(results[0].scheme_id, voiceLang)
+          const detail = await apiGetScheme(top.scheme_id, voiceLang)
+          topBenefit = detail.benefits ?? detail.description ?? null
           category = deriveDocCategory(detail.category)
           schemeDocs = docsForScheme(detail.documents_required)
         } catch {
           category = 'general'
         }
       }
+      if (run !== searchRunRef.current) return
       setDocCheckCategory(category)
       setDocCheckDocs(schemeDocs)
-      setDocCheckSchemeName(results[0]?.name ?? '')
+      setDocCheckSchemeName(top?.name ?? '')
 
+      // The intro and the list appear together. Aloud: the intro and the first
+      // scheme only, however long the list is. The other cards have a Listen button.
       setTimeout(() => {
+        if (run !== searchRunRef.current) return
         setIsTyping(false)
-        const lang = selectedLangRef.current as UiLang
-        const resp = botResponses[lang] || botResponses['hi-IN']
-        addMsg({ type: 'bot', text: resp.processing, timestamp: getTime() })
+        const lang = resolveUiLang(selectedLangRef.current)
+        if (top) addMsg({ type: 'bot', text: botResponses[lang].processing, timestamp: getTime() })
+        else say(resultStrings(lang).noMatches) // the list shows this sentence
+        addMsg({ type: 'schemes', category, realResults: results, resultsQuery: query, resultsLang: voiceLang, timestamp: getTime() })
+        if (top && mountedRef.current && !document.hidden) void speak(spokenScheme(top, topBenefit, searchLang), searchLang)
       }, 1200)
 
+      // Shown, not spoken: it would talk over or trail after the scheme.
       setTimeout(() => {
-        addMsg({ type: 'schemes', category, realResults: results, parsedProfile: data.parsed_profile, missingFields: data.missing_fields, timestamp: getTime() })
-        const lang = selectedLangRef.current as UiLang;
-        // Read out up to the top 6 matches (not just 3) — this is the only
-        // place the scheme results themselves get spoken; if it's cut short
-        // the voice flow reads as if it skipped straight past the results
-        // to the next section (document prep / CSC locator) without ever
-        // saying what was found.
-        const names = results.slice(0, 6).map(r => r.name).join(', ');
-        const summaryTexts: Record<UiLang, string> = {
-          'hi-IN': results.length ? `आपके लिए ${results.length} योजनाएं मिलीं: ${names}` : 'माफ़ कीजिए, आपकी जानकारी के लिए कोई योजना नहीं मिली।',
-          'mr-IN': results.length ? `तुमच्यासाठी ${results.length} योजना सापडल्या: ${names}` : 'माफ करा, तुमच्या माहितीसाठी कोणतीही योजना सापडली नाही.',
-          'en-IN': results.length ? `Found ${results.length} schemes for you: ${names}` : 'Sorry, no matching schemes were found for what you told me.',
-          'ta-IN': results.length ? `உங்களுக்காக ${results.length} திட்டங்கள் கிடைத்தன: ${names}` : 'மன்னிக்கவும், உங்கள் விவரங்களுக்கு பொருந்தும் திட்டங்கள் எதுவும் கிடைக்கவில்லை.',
-          'te-IN': results.length ? `మీ కోసం ${results.length} పథకాలు దొరికాయి: ${names}` : 'క్షమించండి, మీ వివరాలకు సరిపోలే పథకాలు కనుగొనబడలేదు.',
-          'kn-IN': results.length ? `ನಿಮಗಾಗಿ ${results.length} ಯೋಜನೆಗಳು ಸಿಕ್ಕಿವೆ: ${names}` : 'ಕ್ಷಮಿಸಿ, ನಿಮ್ಮ ವಿವರಗಳಿಗೆ ಹೊಂದುವ ಯೋಜನೆಗಳು ಸಿಗಲಿಲ್ಲ.',
-          'ml-IN': results.length ? `നിങ്ങൾക്കായി ${results.length} പദ്ധതികൾ കണ്ടെത്തി: ${names}` : 'ക്ഷമിക്കണം, നിങ്ങളുടെ വിവരങ്ങൾക്ക് അനുയോജ്യമായ പദ്ധതികൾ കണ്ടെത്തിയില്ല.',
-          'bn-IN': results.length ? `আপনার জন্য ${results.length} টি প্রকল্প পাওয়া গেছে: ${names}` : 'দুঃখিত, আপনার তথ্যের সাথে মেলে এমন কোনো প্রকল্প পাওয়া যায়নি।',
-          'gu-IN': results.length ? `તમારા માટે ${results.length} યોજનાઓ મળી: ${names}` : 'માફ કરશો, તમારી વિગતો માટે કોઈ યોજના મળી નથી.',
-          'pa-IN': results.length ? `ਤੁਹਾਡੇ ਲਈ ${results.length} ਯੋਜਨਾਵਾਂ ਮਿਲੀਆਂ: ${names}` : 'ਮਾਫ਼ ਕਰਨਾ, ਤੁਹਾਡੀ ਜਾਣਕਾਰੀ ਲਈ ਕੋਈ ਯੋਜਨਾ ਨਹੀਂ ਮਿਲੀ।',
-        };
-        const summaryText = summaryTexts[lang] || summaryTexts['hi-IN'];
-        speak(summaryText, lang);
-        // The request for missing details is under the cards; many users cannot read it.
-        if (data.missing_fields.length > 0) speak(missingDetailsPrompt(data.missing_fields, resolveUiLang(lang)), lang);
-      }, 1800)
-
-      setTimeout(() => {
-        const lang = selectedLangRef.current as UiLang;
-        const resp = botResponses[lang] || botResponses['hi-IN'];
+        if (run !== searchRunRef.current) return
         addMsg({ type: 'prepPrompt', category, timestamp: getTime() })
         setConversationStage('results_shown')
-        setIsTyping(false)
-        speak(resp.prepPromptText, lang);
-      }, 3400)
+      }, 2800)
     })
     .catch(() => {
+      if (run !== searchRunRef.current) return
       setIsTyping(false)
       const lang = selectedLangRef.current as UiLang
       const errorTexts: Record<UiLang, string> = {
@@ -2609,7 +2606,7 @@ export default function SimpleModePage() {
       }
       addMsg({ type: 'bot', text: errorTexts[lang] || errorTexts['hi-IN'], timestamp: getTime() })
     })
-}, [addMsg]);
+}, [addMsg, say]);
 
   // A heard sentence waits in the text box for CONFIRM_SECONDS before it is
   // searched, so the user can correct it. Typing, "Edit" or the mic stops the wait.
@@ -2644,8 +2641,8 @@ export default function SimpleModePage() {
     const strings: Partial<Record<typeof key, string>> = uiStrings[uiLang];
     const message = strings[key] ?? fallback;
     setVoiceError(message);
-    speak(message, uiLang);
-  }, []);
+    say(message);
+  }, [say]);
 
   // Fallback input, for browsers without speech recognition: record, then
   // let the server transcribe (about 10 seconds per sentence).
@@ -2755,11 +2752,73 @@ export default function SimpleModePage() {
 
   const openWhatsAppWithSchemes = () => {
     const lines = latestRealResults.length > 0
-      ? latestRealResults.map((s) => `• ${s.name} (${s.match_score}% match)`).join('\n')
+      ? latestRealResults.slice(0, 10).map((s) => `• ${s.name}`).join('\n')
       : matchedSchemes.map((s: SchemeItem) => `• ${getSchemeName(s, lang)}: ${s.amount} (${getSchemeUnit(s, lang)})`).join('\n');
     const text = `${ui.whatsappHeader}\n${lines}`;
     window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank');
   };
+
+  // One-line benefit and category for a result card, fetched when the card is shown and kept per language.
+  const briefCache = useRef(new Map<string, Promise<Brief | null>>());
+  const loadBrief = useCallback((schemeId: string): Promise<Brief | null> => {
+    const vl = toVoiceLanguage(selectedLangRef.current);
+    const key = `${schemeId}|${vl}`;
+    let hit = briefCache.current.get(key);
+    if (!hit) {
+      hit = apiGetScheme(schemeId, vl)
+        .then((d) => ({ benefit: d.benefits ?? d.description ?? null, category: d.category }))
+        .catch(() => { briefCache.current.delete(key); return null; });
+      briefCache.current.set(key, hit);
+    }
+    return hit;
+  }, []);
+
+  const listenToCard = useCallback((text: string) => {
+    say(text, { force: true });
+  }, [say]);
+
+  // "Prepare" on a card starts the document check for that scheme.
+  const prepareScheme = useCallback(async (m: Match) => {
+    const vl = toVoiceLanguage(selectedLangRef.current);
+    let category: SchemeCategory = 'general';
+    let docs: DocumentItem[] = documentData.general;
+    try {
+      const detail = await apiGetScheme(m.scheme_id, vl);
+      category = deriveDocCategory(detail.category);
+      docs = docsForScheme(detail.documents_required);
+    } catch {
+      // the general checklist stands in
+    }
+    const initial: Record<string, DocCheckStatus> = {};
+    docs.forEach((d) => { initial[d.id] = 'unchecked'; });
+    setDocCheckDocs(docs);
+    setDocCheckCategory(category);
+    setDocCheckSchemeName(m.name);
+    setDocCheckState(initial);
+    addMsg({ type: 'docCheck', category, timestamp: getTime() });
+  }, [addMsg]);
+
+  // A "We need ..." chip: ask for that detail; the answer is searched together with what was said before.
+  const askForDetail = useCallback((phrase: string) => {
+    awaitingDetailsRef.current = true;
+    addMsg({ type: 'bot', text: fill(resultStrings(resolveUiLang(selectedLangRef.current)).tellMe, { x: phrase }), timestamp: getTime() });
+    inputRef.current?.focus();
+  }, [addMsg]);
+
+  // A new language shows the latest results again, with names and sentences in that language.
+  useEffect(() => {
+    const last = [...messages].reverse().find((m) => m.type === 'schemes' && m.realResults);
+    const vl = toVoiceLanguage(selectedLang);
+    if (!last?.resultsQuery || last.resultsLang === vl) return;
+    const { id, resultsQuery } = last;
+    searchSchemes(resultsQuery, vl, SEARCH_LIMIT)
+      .then((fresh) => {
+        if (toVoiceLanguage(selectedLangRef.current) !== vl) return;
+        setMessages((prev) => prev.map((m) => (m.id === id ? { ...m, realResults: fresh, resultsLang: vl } : m)));
+      })
+      .catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedLang]);
 
   const handleLanguageChange = (newLang: string) => {
     stopSpeaking();
@@ -2779,22 +2838,14 @@ export default function SimpleModePage() {
     // rewrite anything the user already said or received.
     const hasUserMessage = messages.some((m) => m.type === 'user');
     if (!hasUserMessage) {
-      // This IS the user gesture (a <select> change), so it's not subject
-      // to autoplay-blocking the way a page-load-time speak() would be.
-      // Also mark the greeting as "spoken" so the window-level
-      // first-interaction unlock below doesn't fire a second, redundant
-      // greeting in a stale language.
-      hasSpokenGreetingRef.current = true;
-      const newUiLang = resolveUiLang(newLang);
-      const newGreeting = greetings[newUiLang];
-      speak(newGreeting.msg1, newUiLang);
-      speak(newGreeting.msg2, newUiLang);
+      hasSpokenGreetingRef.current = false;
+      speakGreeting();
     }
   };
 
   return (
-    <div className="h-screen grid grid-cols-[220px_1fr] bg-[#FAF7F2] min-h-0" style={{ fontFamily: 'var(--font-mukta)' }}>
-      <aside className="h-screen min-h-0 bg-[#1A6B3C] flex flex-col overflow-hidden">
+    <div className="h-screen grid grid-cols-1 md:grid-cols-[220px_1fr] bg-[#FAF7F2] min-h-0" style={{ fontFamily: 'var(--font-mukta)' }}>
+      <aside className="h-screen min-h-0 bg-[#1A6B3C] hidden md:flex flex-col overflow-hidden">
         <div className="p-4">
           <div className="flex items-center gap-2">
             <div className="w-8 h-8 rounded-[8px] bg-[#E8690B] flex items-center justify-center">
@@ -2953,6 +3004,7 @@ export default function SimpleModePage() {
             type="button"
             className="w-[30px] h-[30px] rounded-full border-none cursor-pointer flex items-center justify-center transition-all duration-200 bg-[rgba(255,255,255,0.1)] shrink-0"
             onClick={() => {
+              hasSpokenGreetingRef.current = true; // pressing mute must not start the greeting
               setAutoSpeak((v) => !v);
               stopSpeaking();
             }}
@@ -3018,76 +3070,18 @@ export default function SimpleModePage() {
             }
 
             if (message.type === 'schemes' && message.realResults) {
-              const results = message.realResults;
-              const profile = message.parsedProfile;
-              const strict = STRICT_MATCH_VOCAB[lang];
-              const detectedBits = [
-                profile?.gender
-                  ? profile.gender === 'female' ? (ui.detectedFemale ?? 'woman')
-                  : profile.gender === 'male' ? (ui.detectedMale ?? 'man')
-                  : strict.transgender
-                  : null,
-                profile?.age != null ? `${profile.age} ${ui.yearsOld ?? 'yrs'}` : null,
-                ...(profile?.occupations ?? []).map((o) => translateMatchedValue('occupation', o, lang)),
-                profile?.state ?? null,
-                profile?.caste ?? null,
-                profile?.bpl ? 'BPL' : null,
-                profile?.annual_income != null ? strict.incomePerYear(profile.annual_income.toLocaleString('en-IN')) : null,
-                profile?.disability ? strict.withDisability : null,
-              ].filter(Boolean);
-              const missingFields = message.missingFields ?? [];
               return (
                 <div key={message.id} className="self-start w-full">
-                  {detectedBits.length > 0 && (
-                    <div className="text-[10px] font-bold text-[#78716C] px-1 pb-1.5">
-                      {(ui.detectedLabel ?? 'Detected from what you said:')} {detectedBits.join(', ')}
-                    </div>
-                  )}
-                  {results.length === 0 ? (
-                    <div className="bg-white rounded-[4px_18px_18px_18px] py-3 px-4 shadow-[0_1px_2px_rgba(0,0,0,0.12)] max-w-[300px] text-[12px] text-[#78716C]">
-                      {ui.noRealMatches ?? 'No matching real schemes found for your details.'}
-                    </div>
-                  ) : (
-                  <div className="simple-scroll flex gap-[14px] overflow-x-auto px-1 pt-1 pb-3">
-                    {results.map((scheme) => {
-                      const tier = scheme.match_score >= 70 ? 'high' : scheme.match_score >= 40 ? 'medium' : 'low';
-                      const headerColor = tier === 'high' ? '#1A6B3C' : tier === 'medium' ? '#D97706' : '#78716C';
-                      return (
-                        <div key={scheme.scheme_id} className="flex flex-col items-start shrink-0">
-                          <div className="h-3 w-20 rounded-[6px_6px_0_0]" style={{ backgroundColor: headerColor }} />
-                          <div className="w-[240px] bg-white rounded-[0_12px_12px_12px] border-2 overflow-hidden shadow-[0_6px_20px_rgba(0,0,0,0.12)]" style={{ borderColor: headerColor }}>
-                            <div className="py-[10px] px-3 flex items-center gap-[9px] min-h-16" style={{ backgroundColor: headerColor }}>
-                              <div className="text-[13px] leading-[1.25] text-white font-bold flex-1">{scheme.name}</div>
-                              <span className="text-[10px] font-bold py-[2px] px-[7px] rounded-full bg-white whitespace-nowrap" style={{ color: headerColor }}>{scheme.match_score}%</span>
-                            </div>
-                            <div className="p-3">
-                              <div className="text-[9px] uppercase font-bold text-[#A8A29E] mb-1.5">{ui.matchStatusLabel}</div>
-                              {scheme.reasons.map((r) => (
-                                <div key={r.factor} className="flex justify-between gap-2 text-[11px] text-[#57534E] py-[2px]">
-                                  <span className="truncate">{MATCH_FACTOR_LABELS[lang][r.factor] ?? r.factor.replace(/_/g, ' ')}: {translateMatchedValue(r.factor, r.matched, lang)}</span>
-                                  <span className="font-bold shrink-0" style={{ color: headerColor }}>+{r.weight}</span>
-                                </div>
-                              ))}
-                              {scheme.warnings.map((w) => (
-                                <div key={w} className="mt-2 bg-[#FFFBEB] border border-[#FDE68A] rounded-[6px] py-[7px] px-[9px] flex gap-[5px] items-start">
-                                  <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#D97706" strokeWidth="2" className="shrink-0 mt-0.5">
-                                    <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3.05h16.94a2 2 0 0 0 1.71-3.05L13.71 3.86a2 2 0 0 0-3.42 0z" />
-                                  </svg>
-                                  <div className="text-[10px] text-[#92400E] leading-[1.4]">{translateWarningText(w, lang)}</div>
-                                </div>
-                              ))}
-                            </div>
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                  )}
-                  {missingFields.length > 0 && (
-                    <div className="mt-1 bg-[#F0F9FF] border border-[#BAE6FD] rounded-[10px] py-2 px-3 max-w-[320px] text-[11px] text-[#075985] leading-[1.45]">
-                      {missingDetailsPrompt(missingFields, lang)}
-                    </div>
-                  )}
+                  <SchemeResults
+                    key={`${message.id}-${message.resultsLang ?? ''}`}
+                    results={message.realResults}
+                    lang={lang}
+                    loadBrief={loadBrief}
+                    onListen={listenToCard}
+                    onPrepare={prepareScheme}
+                    onNeed={askForDetail}
+                    warningText={(w) => translateWarningText(w, lang)}
+                  />
                 </div>
               );
             }
@@ -3373,6 +3367,7 @@ export default function SimpleModePage() {
                 className="text-[12px] font-semibold text-[#E8690B] bg-transparent border border-[#FED7AA] rounded-full py-1.5 px-[18px] cursor-pointer transition-all duration-150 hover:bg-[#FFF8F1]"
                 onClick={() => {
                   hasSpokenGreetingRef.current = false;
+                  greetingShownRef.current = false; // said again when the bubbles are back
                   saidSoFarRef.current = '';
                   awaitingDetailsRef.current = false;
                   searchRunRef.current += 1;

@@ -20,3 +20,7 @@ tsconfig.tsbuildinfo
 # Copied from node_modules by scripts/setup-ocr-assets.mjs
 public/tesseract/
 public/pdfjs/
+
+# Playwright output
+test-results/
+playwright-report/
