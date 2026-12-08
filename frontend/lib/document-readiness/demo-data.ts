@@ -1,71 +1,57 @@
-import type { DocumentReadinessResult, DocumentType } from './types'
-import { validateDocument } from './validators'
-
 /**
- * Fictional demo profile used only for the presentation fallback below.
- * None of this is real personal data.
+ * Invented samples for presentations without a document at hand. They are offered only when the
+ * page is opened with ?demo=1, every result is labelled DEMO DATA, and none is stored or sent.
+ * The samples skip OCR but go through the same checks as a real document.
  */
-export const DEMO_PROFILE_NAME = 'Rajesh Baliram Patil'
+import { analyzeText } from './analyze-text'
+import type { DocumentReadinessResult, DocumentType } from './types'
 
 export interface DemoScenario {
-  id: string
-  labelKey: string
+  id: 'aadhaarReady' | 'wrongDocument' | 'blurryUnclear' | 'bankMissingIfsc' | 'incomeOutdated' | 'landNameMismatch'
   documentType: DocumentType
-  /** Fictional OCR-style text — never sent through real OCR. */
+  ocrConfidence: number
   sampleText: string
 }
 
 export const DEMO_SCENARIOS: DemoScenario[] = [
   {
-    id: 'aadhaar_ready',
-    labelKey: 'aadhaarReady',
+    id: 'aadhaarReady',
     documentType: 'aadhaar',
-    sampleText: `Government of India\nUnique Identification Authority of India\nRajesh Baliram Patil\nDOB: 12/04/1979\n5678 9012 3456\nMale`,
+    ocrConfidence: 86,
+    // An invented number that satisfies the Verhoeff checksum.
+    sampleText: 'Government of India\nUnique Identification Authority of India\nTest User Patil\nDOB: 12/04/1979\nMale\n2345 6789 0124',
   },
   {
-    id: 'bank_missing_ifsc',
-    labelKey: 'bankMissingIfsc',
+    id: 'wrongDocument',
+    documentType: 'aadhaar',
+    ocrConfidence: 86,
+    sampleText: 'INCOME TAX DEPARTMENT\nGOVT. OF INDIA\nPermanent Account Number Card\nABCPP1234F\nName\nTEST USER PATIL\nDate of Birth\n12/04/1979',
+  },
+  { id: 'blurryUnclear', documentType: 'aadhaar', ocrConfidence: 22, sampleText: '.. ...   . .' },
+  {
+    id: 'bankMissingIfsc',
     documentType: 'bank_passbook',
-    sampleText: `State Bank of India\nBranch: Hadapsar\nAccount Holder Name: Rajesh B Patil\nAccount Number: 20394857612\nType: Savings`,
+    ocrConfidence: 86,
+    sampleText: 'State Bank of India\nSavings Bank Passbook\nBranch: Hadapsar\nAccount Holder Name: Test User Patil\nAccount Number: 20394857612',
   },
   {
-    id: 'income_outdated',
-    labelKey: 'incomeOutdated',
+    id: 'incomeOutdated',
     documentType: 'income_certificate',
-    sampleText: `Income Certificate\nName: Rajesh Baliram Patil\nAnnual Income: Rs. 118000\nIssued by Tehsildar\nDate of Issue: 14/02/2022`,
+    ocrConfidence: 86,
+    sampleText: 'Income Certificate\nName: Test User Patil\nAnnual Income: Rs. 118000\nIssued by Tehsildar\nDate of Issue: 14/02/2022',
   },
   {
-    id: 'land_name_mismatch',
-    labelKey: 'landNameMismatch',
+    id: 'landNameMismatch',
     documentType: 'land_record',
-    sampleText: `7/12 Utara\nSurvey No: 214/2A\nOwner Name: R. Patil\nVillage: Hadapsar\nArea: 1.2 Hectare`,
-  },
-  {
-    id: 'blurry_unclear',
-    labelKey: 'blurryUnclear',
-    documentType: 'aadhaar',
-    sampleText: `.. ...   . .`,
+    ocrConfidence: 86,
+    sampleText: '7/12 Utara\nVillage Form VII\nSurvey No: 214/2A\nOwner Name: T. Patil\nVillage: Hadapsar\nArea: 1.2 Hectare',
   },
 ]
 
-export function buildDemoResult(scenario: DemoScenario, profileName?: string): DocumentReadinessResult {
-  const validation = validateDocument({
-    documentType: scenario.documentType,
-    text: scenario.sampleText,
-    ocrConfidence: scenario.id === 'blurry_unclear' ? 22 : 86,
-    profileName,
-  })
+export function buildDemoResult({ sampleText, documentType, ocrConfidence }: DemoScenario, profileName?: string): DocumentReadinessResult {
+  return { ...analyzeText({ text: sampleText, documentType, ocrConfidence, profile: { name: profileName } }), isDemo: true }
+}
 
-  return {
-    documentType: scenario.documentType,
-    status: validation.status,
-    confidence: validation.confidence,
-    ocrConfidence: scenario.id === 'blurry_unclear' ? 22 : 86,
-    extractedText: scenario.sampleText,
-    extractedFields: validation.extractedFields,
-    issues: validation.issues,
-    extractedName: validation.extractedName,
-    completedAt: new Date().toISOString(),
-    isDemo: true,
-  }
+export function isDemoUrl(search: string): boolean {
+  return new URLSearchParams(search).get('demo') === '1'
 }

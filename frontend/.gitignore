@@ -16,3 +16,7 @@ node_modules/
 .DS_Store
 dev.log
 tsconfig.tsbuildinfo
+
+# Copied from node_modules by scripts/setup-ocr-assets.mjs
+public/tesseract/
+public/pdfjs/

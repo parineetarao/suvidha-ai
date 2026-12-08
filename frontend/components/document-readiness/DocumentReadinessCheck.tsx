@@ -1,14 +1,11 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import type { DocLang, DocumentIssue, DocumentReadinessResult, DocumentType, OCRStageUpdate } from '@/lib/document-readiness/types'
+import type { DocLang, DocumentReadinessResult, DocumentType, OCRStageUpdate } from '@/lib/document-readiness/types'
 import { DR, drt } from '@/lib/document-readiness/translations'
-import { runOcr } from '@/lib/document-readiness/ocr'
-import { assessImageQuality, loadImageBitmapFromFile } from '@/lib/document-readiness/image-quality'
-import { extractAadhaarDob, extractAadhaarNumber, validateDocument } from '@/lib/document-readiness/validators'
-import { compareNames } from '@/lib/document-readiness/name-matching'
-import type { ImageQualityWarning } from '@/lib/document-readiness/types'
-import { DEMO_SCENARIOS, buildDemoResult, type DemoScenario } from '@/lib/document-readiness/demo-data'
+import { analyzeDocument, DocumentError, isPdf, type DocumentErrorCode } from '@/lib/document-readiness/analyze-document'
+import { correctField, recheckName } from '@/lib/document-readiness/analyze-text'
+import { buildDemoResult, isDemoUrl, type DemoScenario } from '@/lib/document-readiness/demo-data'
 import { DocumentUploadCard } from './DocumentUploadCard'
 import { DocumentResultCard } from './DocumentResultCard'
 import { OCRProgress } from './OCRProgress'
@@ -22,25 +19,9 @@ interface DocumentReadinessCheckProps {
   expectedProfileName?: string
   onProfileNameProvided?: (name: string) => void
   compact?: boolean
-  demoEnabled?: boolean
   onResult?: (result: DocumentReadinessResult | null) => void
   initialResult?: DocumentReadinessResult | null
   inputIdPrefix: string
-}
-
-const NAME_MISMATCH_ISSUE: DocumentIssue = {
-  code: 'name_mismatch',
-  severity: 'warning',
-  messageKey: 'nameMismatch',
-  suggestionKey: 'nameMismatch',
-}
-
-function withNameMismatch(result: DocumentReadinessResult, expectedProfileName?: string): DocumentReadinessResult {
-  const cmp = compareNames(expectedProfileName, result.extractedName)
-  const withoutMismatch = result.issues.filter((i) => i.code !== 'name_mismatch')
-  const issues = cmp.label === 'mismatch' ? [...withoutMismatch, NAME_MISMATCH_ISSUE] : withoutMismatch
-  const status = result.status === 'unclear' || result.status === 'error' ? result.status : issues.length > 0 ? 'warning' : 'ready'
-  return { ...result, issues, status }
 }
 
 export function DocumentReadinessCheck({
@@ -50,7 +31,6 @@ export function DocumentReadinessCheck({
   expectedProfileName,
   onProfileNameProvided,
   compact,
-  demoEnabled = true,
   onResult,
   initialResult,
   inputIdPrefix,
@@ -60,163 +40,87 @@ export function DocumentReadinessCheck({
   const [isProcessing, setIsProcessing] = useState(false)
   const [stage, setStage] = useState<OCRStageUpdate>({ stageKey: 'preparing_image', progress: 0 })
   const [result, setResult] = useState<DocumentReadinessResult | null>(initialResult ?? null)
-  const [errorMessage, setErrorMessage] = useState<string | null>(null)
-  const [qualityWarnings, setQualityWarnings] = useState<ImageQualityWarning[]>([])
-  const [marathiFallbackNotice, setMarathiFallbackNotice] = useState(false)
+  const [error, setError] = useState<DocumentErrorCode | null>(null)
+  const [password, setPassword] = useState('')
   const [nameDraft, setNameDraft] = useState('')
+  const [demoEnabled, setDemoEnabled] = useState(false)
 
-  const mountedRef = useRef(true)
-  const objectUrlRef = useRef<string | null>(null)
+  // Raised whenever the file changes or the component goes away, so a late result is dropped.
+  const runRef = useRef(0)
 
   useEffect(() => {
-    mountedRef.current = true
+    setDemoEnabled(isDemoUrl(window.location.search))
     return () => {
-      mountedRef.current = false
-      if (objectUrlRef.current) URL.revokeObjectURL(objectUrlRef.current)
+      runRef.current++
     }
   }, [])
 
-  const setPreview = (f: File | null) => {
-    if (objectUrlRef.current) {
-      URL.revokeObjectURL(objectUrlRef.current)
-      objectUrlRef.current = null
-    }
-    if (f) {
-      const url = URL.createObjectURL(f)
-      objectUrlRef.current = url
-      setPreviewUrl(url)
-    } else {
+  useEffect(() => {
+    if (!file || isPdf(file)) {
       setPreviewUrl(null)
+      return
     }
+    const url = URL.createObjectURL(file)
+    setPreviewUrl(url)
+    return () => URL.revokeObjectURL(url)
+  }, [file])
+
+  const publish = (next: DocumentReadinessResult | null) => {
+    setResult(next)
+    onResult?.(next)
   }
 
-  const handleFileSelected = (f: File) => {
-    setFile(f)
-    setPreview(f)
-    setResult(null)
-    setErrorMessage(null)
-    setQualityWarnings([])
-    setMarathiFallbackNotice(false)
-    onResult?.(null)
+  const reset = (nextFile: File | null) => {
+    runRef.current++
+    setFile(nextFile)
+    setError(null)
+    setPassword('')
+    setIsProcessing(false)
+    if (result) publish(null)
   }
 
-  const handleRemove = () => {
-    setFile(null)
-    setPreview(null)
-    setResult(null)
-    setErrorMessage(null)
-    setQualityWarnings([])
-    onResult?.(null)
-  }
-
-  const handleUploadError = (messageKey: 'invalidFileType' | 'fileTooLarge') => {
-    setErrorMessage(drt(DR.errors[messageKey], lang))
-  }
-
-  const runCheck = async (targetFile: File, isRetry = false) => {
-    setIsProcessing(true)
-    setErrorMessage(null)
-    if (!isRetry) setQualityWarnings([])
-    setStage({ stageKey: 'preparing_image', progress: 5 })
-
-    try {
-      const bitmap = await loadImageBitmapFromFile(targetFile)
-      const warnings = await assessImageQuality(bitmap)
-      if (!mountedRef.current) return
-      setQualityWarnings(warnings)
-
-      const ocrOutcome = await runOcr(targetFile, {
-        includeMarathi: lang === 'mr-IN',
-        needsEnglishPass:
-          documentType === 'aadhaar'
-            ? (text) => !extractAadhaarNumber(text)?.checksumValid || !extractAadhaarDob(text)
-            : undefined,
-        onStage: (update) => {
-          if (mountedRef.current) setStage(update)
-        },
-      })
-      if (!mountedRef.current) return
-      if (ocrOutcome.usedFallbackLang) setMarathiFallbackNotice(true)
-
-      setStage({ stageKey: 'extracting_fields', progress: 92 })
-      const validation = validateDocument({
-        documentType,
-        text: ocrOutcome.text,
-        ocrConfidence: ocrOutcome.confidence,
-        profileName: expectedProfileName,
-      })
-
-      setStage({ stageKey: 'checking_issues', progress: 96 })
-      setStage({ stageKey: 'preparing_result', progress: 100 })
-
-      if (validation.status === 'unclear') {
-        const unclearResult: DocumentReadinessResult = {
-          documentType,
-          status: 'unclear',
-          confidence: 'low',
-          ocrConfidence: ocrOutcome.confidence,
-          extractedText: ocrOutcome.text,
-          extractedFields: validation.extractedFields,
-          issues: validation.issues,
-          extractedName: validation.extractedName,
-          completedAt: new Date().toISOString(),
-        }
-        if (!mountedRef.current) return
-        setResult(unclearResult)
-        onResult?.(unclearResult)
-        return
-      }
-
-      const draftResult: DocumentReadinessResult = {
-        documentType,
-        status: validation.status,
-        confidence: validation.confidence,
-        ocrConfidence: ocrOutcome.confidence,
-        extractedText: ocrOutcome.text,
-        extractedFields: validation.extractedFields,
-        issues: validation.issues,
-        extractedName: validation.extractedName,
-        completedAt: new Date().toISOString(),
-      }
-      const finalResult = withNameMismatch(draftResult, expectedProfileName)
-
-      if (!mountedRef.current) return
-      setResult(finalResult)
-      onResult?.(finalResult)
-    } catch {
-      if (!mountedRef.current) return
-      setErrorMessage(drt(DR.errors.ocrFailed, lang))
-    } finally {
-      if (mountedRef.current) setIsProcessing(false)
-    }
-  }
-
-  const handleRunCheck = () => {
+  const runCheck = async (pdfPassword?: string) => {
     if (!file) return
-    runCheck(file)
+    const run = ++runRef.current
+    const isCurrent = () => run === runRef.current
+    setIsProcessing(true)
+    setError(null)
+    setStage({ stageKey: 'preparing_image', progress: 5 })
+    try {
+      const next = await analyzeDocument(
+        file,
+        documentType,
+        { name: expectedProfileName },
+        {
+          pdfPassword,
+          onStage: (update) => {
+            if (isCurrent()) setStage(update)
+          },
+        },
+      )
+      if (!isCurrent()) return
+      setPassword('')
+      publish(next)
+    } catch (err) {
+      if (isCurrent()) setError(err instanceof DocumentError ? err.code : 'ocrFailed')
+    } finally {
+      if (isCurrent()) setIsProcessing(false)
+    }
   }
 
-  const handleNameCorrected = (newName: string) => {
-    setResult((prev) => {
-      if (!prev) return prev
-      const updated = withNameMismatch({ ...prev, extractedName: newName, nameManuallyCorrected: true }, expectedProfileName)
-      onResult?.(updated)
-      return updated
-    })
+  const handleProfileName = () => {
+    const name = nameDraft.trim()
+    if (!name) return
+    onProfileNameProvided?.(name)
+    if (result) publish(recheckName(result, name))
   }
 
   const handleDemoPick = (scenario: DemoScenario) => {
-    setFile(null)
-    setPreview(null)
-    setErrorMessage(null)
-    setQualityWarnings([])
-    setMarathiFallbackNotice(false)
-    const demoResult = withNameMismatch(buildDemoResult(scenario, expectedProfileName), expectedProfileName)
-    setResult(demoResult)
-    onResult?.(demoResult)
+    reset(null)
+    publish(buildDemoResult(scenario, expectedProfileName))
   }
 
-  const relevantDemoScenarios = DEMO_SCENARIOS.filter((s) => s.documentType === documentType)
+  const asksPassword = error === 'pdfPasswordNeeded' || error === 'pdfPasswordWrong'
 
   return (
     <div className="space-y-3">
@@ -238,12 +142,12 @@ export function DocumentReadinessCheck({
               value={nameDraft}
               onChange={(e) => setNameDraft(e.target.value)}
               placeholder={drt(DR.common.yourName, lang)}
-              className="flex-1 border-[1.5px] border-[#E7E0D8] rounded-[6px] px-2.5 py-2 text-[13px] outline-none focus:border-[#E8690B]"
+              className="flex-1 min-w-0 border-[1.5px] border-[#E7E0D8] rounded-[6px] px-2.5 py-2 outline-none focus:border-[#E8690B]"
               style={{ fontSize: 16 }}
             />
             <button
               type="button"
-              onClick={() => nameDraft.trim() && onProfileNameProvided?.(nameDraft.trim())}
+              onClick={handleProfileName}
               className="rounded-[6px] bg-[#1A6B3C] text-white text-[12px] font-bold px-3 py-2 min-h-[44px]"
             >
               {drt(DR.common.save, lang)}
@@ -255,23 +159,15 @@ export function DocumentReadinessCheck({
       {!result && (
         <DocumentUploadCard
           lang={lang}
+          file={file}
           previewUrl={previewUrl}
           isProcessing={isProcessing}
-          hasResult={false}
-          onFileSelected={handleFileSelected}
-          onRemove={handleRemove}
-          onRunCheck={handleRunCheck}
-          onError={handleUploadError}
+          onFileSelected={reset}
+          onRemove={() => reset(null)}
+          onRunCheck={() => runCheck(password || undefined)}
+          onError={setError}
           inputIdPrefix={inputIdPrefix}
         />
-      )}
-
-      {!isProcessing && qualityWarnings.length > 0 && !result && (
-        <div className="bg-[#FFFBEB] border border-[#FDE68A] rounded-[8px] p-2.5 space-y-1" aria-live="polite">
-          {qualityWarnings.map((w) => (
-            <p key={w.code} className="text-[11px] text-[#92400E] leading-[1.4]">• {drt(DR.imageQuality[w.code], lang)}</p>
-          ))}
-        </div>
       )}
 
       {isProcessing && (
@@ -280,14 +176,42 @@ export function DocumentReadinessCheck({
         </div>
       )}
 
-      {errorMessage && (
-        <div className="bg-[#FEF2F2] border border-[#FECACA] rounded-[8px] p-3" role="alert" aria-live="assertive">
-          <p className="text-[12px] text-[#DC2626] leading-[1.5] mb-2">{errorMessage}</p>
+      {error && asksPassword && (
+        <form
+          className="bg-[#FFFBEB] border border-[#FDE68A] rounded-[8px] p-3 space-y-2"
+          onSubmit={(e) => {
+            e.preventDefault()
+            if (password) void runCheck(password)
+          }}
+        >
+          <p className="text-[12px] font-semibold text-[#92400E]" role="alert">{drt(DR.errors[error], lang)}</p>
+          <div className="flex gap-2">
+            <input
+              type="password"
+              autoComplete="off"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              aria-label={drt(DR.pdf.password, lang)}
+              placeholder={drt(DR.pdf.password, lang)}
+              className="flex-1 min-w-0 border-[1.5px] border-[#E7E0D8] bg-white rounded-[6px] px-2.5 py-2 outline-none focus:border-[#E8690B]"
+              style={{ fontSize: 16 }}
+            />
+            <button type="submit" className="rounded-[6px] bg-[#1A6B3C] text-white text-[12px] font-bold px-3 py-2 min-h-[44px]">
+              {drt(DR.pdf.open, lang)}
+            </button>
+          </div>
+          <p className="text-[10.5px] text-[#78716C] leading-[1.5]">{drt(DR.pdf.passwordNote, lang)}</p>
+        </form>
+      )}
+
+      {error && !asksPassword && (
+        <div className="bg-[#FEF2F2] border border-[#FECACA] rounded-[8px] p-3" role="alert">
+          <p className="text-[12px] text-[#DC2626] leading-[1.5]">{drt(DR.errors[error], lang)}</p>
           {file && (
             <button
               type="button"
-              onClick={() => runCheck(file, true)}
-              className="text-[11px] font-bold text-white bg-[#DC2626] rounded-[6px] px-3 py-2 min-h-[36px]"
+              onClick={() => runCheck()}
+              className="mt-2 text-[11px] font-bold text-white bg-[#DC2626] rounded-[6px] px-3 py-2 min-h-[36px]"
             >
               {drt(DR.common.retry, lang)}
             </button>
@@ -295,31 +219,26 @@ export function DocumentReadinessCheck({
         </div>
       )}
 
-      {marathiFallbackNotice && (
-        <p className="text-[10.5px] text-[#78716C] italic" aria-live="polite">{drt(DR.errors.marathiUnavailable, lang)}</p>
-      )}
-
       {result && (
         <>
-          <DocumentResultCard lang={lang} result={result} compact={compact} onNameCorrected={handleNameCorrected} />
-          <div className="flex flex-col sm:flex-row gap-2">
-            <button
-              type="button"
-              onClick={handleRemove}
-              className="flex-1 rounded-[8px] border-[1.5px] border-[#E7E0D8] bg-white text-[#57534E] font-bold text-[13px] py-2.5 px-3 hover:border-[#E8690B] hover:text-[#E8690B] transition-colors min-h-[44px]"
-            >
-              {drt(DR.common.retakePhoto, lang)}
-            </button>
-          </div>
+          <DocumentResultCard
+            lang={lang}
+            result={result}
+            compact={compact}
+            onNameCorrected={(name) => publish(recheckName(result, expectedProfileName, name))}
+            onFieldCorrected={(key, value) => publish(correctField(result, key, value))}
+          />
+          <button
+            type="button"
+            onClick={() => reset(null)}
+            className="w-full rounded-[8px] border-[1.5px] border-[#E7E0D8] bg-white text-[#57534E] font-bold text-[13px] py-2.5 px-3 hover:border-[#E8690B] hover:text-[#E8690B] transition-colors min-h-[44px]"
+          >
+            {drt(DR.common.retakePhoto, lang)}
+          </button>
         </>
       )}
 
-      {demoEnabled && relevantDemoScenarios.length > 0 && (
-        <DemoScenarioPicker
-          lang={lang}
-          onPick={handleDemoPick}
-        />
-      )}
+      {demoEnabled && <DemoScenarioPicker lang={lang} documentType={documentType} onPick={handleDemoPick} />}
 
       <PrivacyNotice lang={lang} variant="privacy" />
     </div>

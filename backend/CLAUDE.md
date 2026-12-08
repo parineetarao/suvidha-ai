@@ -34,9 +34,10 @@ verification), CSC locator, and all infrastructure.
 - `models/application.py`, `models/document.py`, `models/csc.py` — live
 - `services/application_service.py` — state machine, full audit history
 - `services/letter_service.py` — Jinja letter generation
-- `services/voice_service.py` — faster-whisper (small, CPU/int8),
-  singleton load-once at startup, temp audio deleted in `finally`, never
-  persisted
+- `services/voice_service.py` — faster-whisper (`VOICE_MODEL_SIZE`,
+  default large-v3-turbo, CPU/int8), singleton load-once at startup,
+  audio decoded in memory, never persisted. Measurements and the reason
+  for the model: `reports/voice_eval.md`
 - `services/csc_service.py` — haversine nearest-neighbor
 - `api/v1/applications.py` — 6 routes, ownership-scoped via
   `_get_owned_application`
@@ -63,20 +64,12 @@ verification), CSC locator, and all infrastructure.
   `embedding_model_loaded` (Member 2's) as `true`
 - `alembic heads` single-headed, confirmed clean
 
-## ONE known blocker — not mine to fix, flagged to Member 2
-
-`POST /applications/{id}/generate-letter` fails:
-```
-UndefinedColumn: schemes.warning does not exist
-```
-Member 2's `Scheme` model has columns (`warning`, `rejection_risks`,
-`eligibility_text`, `application_process`, `faqs`) that were never
-migrated into the live `schemes` table. This breaks ANY query against
-`schemes`, not just mine. **Do not touch Member 2's model/migration
-files to fix this — she owns it, flag and wait.** Check with her before
-re-testing this one endpoint. `schemes` table was also empty locally as
-of tonight (her ~440/62 seed data not yet committed/pushed) — expected,
-not a bug.
+## Resolved: generate-letter schema drift
+`schemes.warning` / `rejection_risks` / `eligibility_text` /
+`application_process` / `faqs` are all created by migrations
+(`2ac3a903d489`, `3d8530313aaf`); the `Scheme` model and migrations match
+as of 2026-12-06. If `UndefinedColumn` reappears, the DB is behind —
+run `alembic upgrade head`, don't edit the model.
 
 ## Current focus — frontend integration (in progress)
 
@@ -144,7 +137,8 @@ backend — not mocked, not assumed.
 `python-jose[cryptography]`, `passlib[bcrypt]`, `bcrypt`, `itsdangerous`,
 `sqladmin`, `faster-whisper`, `python-multipart`, `requests` (faster-
 whisper transitive dep) all in `requirements.txt`. All 7 JWT/OTP
-`Settings` fields exist on the class and in `.env.example`. Local `.env`
+`Settings` fields exist on the class and in `.env.example` (completed
+2026-12-06 along with SMS/email/LLM vars). Local `.env`
 needs real `JWT_SECRET`/`OTP_PEPPER` values — generate via
 `python -c "import secrets; print(secrets.token_hex(32))"` if missing.
 
@@ -166,11 +160,12 @@ POST   /api/v1/applications                       (auth) {scheme_id}       → A
 GET    /api/v1/applications                       (auth)                   → List<Application>
 GET    /api/v1/applications/{id}                  (auth)                   → ApplicationDetail
 PATCH  /api/v1/applications/{id}                  (auth) {status?, notes?} → Application
-POST   /api/v1/applications/{id}/generate-letter  (auth)                   → BLOCKED (see above)
+POST   /api/v1/applications/{id}/generate-letter  (auth)                   → letter
 DELETE /api/v1/applications/{id}                  (auth)                   → 204
 
 POST   /api/v1/documents/verify   (auth) {doc_type, checks, masked_id}     → VerificationResult
-POST   /api/v1/voice/transcribe   (auth) multipart<audio> {lang}           → {text, language, duration, confidence}
+POST   /api/v1/voice/transcribe   (no auth, per-IP rate limit) multipart<audio> {lang} → {text, language, duration, confidence}
+POST   /api/v1/voice/speak        (no auth, per-IP rate limit) {text, lang} → audio/mpeg
 GET    /api/v1/csc/nearby         ?lat&lng&radius_km (no auth)             → List<CSC>
 GET    /api/v1/health                                                     → {status, db, redis, model_loaded, embedding_model_loaded}
 ```
@@ -208,7 +203,10 @@ a real bug, found and fixed tonight: double-transition raised
   point to `models/document.py`.
 - State machine: six states, explicit validation, full audit history.
 - Voice: self-hosted faster-whisper, multilingual, loaded once at
-  startup, CPU-only via `small` model + int8.
+  startup, CPU-only via int8 (model: `VOICE_MODEL_SIZE`, see
+  `reports/voice_eval.md`). In Chrome/Edge the pages use the browser's own
+  speech recognition first (live words, fast); the server model is the
+  fallback and the only path when `NEXT_PUBLIC_VOICE_INPUT=server`.
 - CSC: haversine distance calculation, no external geo API dependency.
 - Migrations: Alembic auto-generates from model diffs; branching heads
   from independent team members reconciled via `alembic merge` — real

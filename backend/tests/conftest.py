@@ -1,3 +1,8 @@
+import os
+
+os.environ["SMART_SEARCH_CACHE"] = "0"  # tests must exercise the current search logic
+os.environ["LLM_DISABLED"] = "1"        # and neither spend quota nor depend on the network
+
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, text

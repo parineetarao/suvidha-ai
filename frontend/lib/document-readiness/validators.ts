@@ -1,67 +1,27 @@
-import type { DocumentIssue, DocumentType, ExtractedFields, Confidence, ReadinessStatus } from './types'
-import { DOCUMENT_KEYWORDS, NAME_LABELS } from './document-config'
-import { extractCandidateName, isKnownNonName } from './name-matching'
+/**
+ * Local checks on identity numbers. Every exported validate* function is pure and returns at most
+ * the last four characters of a number. The find* functions return the full number; they exist
+ * for the validators and type detection only, and their output must not be stored, logged or shown.
+ *
+ * None of these checks says that a document is genuine. That needs the issuer (UIDAI, the Income
+ * Tax Department, a bank and so on).
+ */
+import type { IdKey, IssueKey, MaskedId, ValidationLevel, ValidatorResult } from './types'
+import { DIGIT_LIKE, fitTemplate, normalizeOcrDigits, textLines, toDigits, withoutDoubled } from './text-utils'
+import { transliterateName } from './name-matching'
 
-const IFSC_PATTERN = /\b[A-Z]{4}0[A-Z0-9]{6}\b/
-const ACCOUNT_NUMBER_PATTERN = /\b\d{9,18}\b/
-const YEAR_PATTERN = /\b(19|20)\d{2}\b/g
-const INCOME_AMOUNT_PATTERN = /(?:rs\.?|₹|inr)\s?[\d,]{3,}/i
-const SURVEY_PATTERN = /\b(survey|gat|gut|khata|khasra)\s?(no\.?|number|नंबर|क्रमांक)?\s?[:\-]?\s?\d+[a-z\/\d]*/i
-
-export interface DetectionResult {
-  detectedType: DocumentType | null
-  matchedExpected: boolean
-  conflictsWithExpected: boolean
-  keywordHits: number
+function masked(key: IdKey, value: string, level: ValidationLevel): Partial<Record<IdKey, MaskedId>> {
+  return { [key]: { last4: value.slice(-4), valid: level === 'valid' || level === 'format_only', level } }
 }
 
-function countKeywordHits(text: string, keywords: string[]): number {
-  const lower = text.toLowerCase()
-  return keywords.reduce((acc, k) => (lower.includes(k.toLowerCase()) ? acc + 1 : acc), 0)
+function result(level: ValidationLevel, extracted: ValidatorResult['extracted'] = {}, reasons: IssueKey[] = []): ValidatorResult {
+  return { level, extracted, reasons }
 }
 
-/** Estimate which document type the OCR text looks like, and whether it conflicts with what was expected. */
-export function detectDocumentType(text: string, expected: DocumentType): DetectionResult {
-  const scores: Partial<Record<DocumentType, number>> = {}
-  ;(Object.keys(DOCUMENT_KEYWORDS) as DocumentType[]).forEach((type) => {
-    if (type === 'other' || type === 'passport_photo') return
-    scores[type] = countKeywordHits(text, DOCUMENT_KEYWORDS[type])
-  })
+// --- Aadhaar -----------------------------------------------------------------------------------
 
-  const expectedHits = scores[expected] ?? 0
-  let bestType: DocumentType | null = null
-  let bestScore = 0
-  ;(Object.keys(scores) as DocumentType[]).forEach((type) => {
-    const score = scores[type] ?? 0
-    if (score > bestScore) {
-      bestScore = score
-      bestType = type
-    }
-  })
-
-  const conflictsWithExpected = bestType !== null && bestType !== expected && bestScore >= 2 && expectedHits === 0
-
-  return {
-    detectedType: bestType,
-    matchedExpected: expectedHits > 0,
-    conflictsWithExpected,
-    keywordHits: expectedHits,
-  }
-}
-
-function maskLastFour(digits: string): string {
-  const clean = digits.replace(/\s/g, '')
-  if (clean.length < 4) return ''
-  return `XXXX-XXXX-${clean.slice(-4)}`
-}
-
-/** Converts Devanagari digits (०-९), which the Hindi OCR model sometimes emits, to ASCII digits. */
-export function normalizeOcrDigits(text: string): string {
-  return text.replace(/[०-९]/g, (d) => String(d.charCodeAt(0) - 0x0966))
-}
-
-// Verhoeff checksum tables. Every real Aadhaar number's last digit is a Verhoeff check digit,
-// which catches any single misread digit and any swap of two adjacent digits.
+// Verhoeff tables. Every Aadhaar number's last digit is a Verhoeff check digit, which catches any
+// single misread digit and any swap of two neighbours.
 const VERHOEFF_D = [
   [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], [1, 2, 3, 4, 0, 6, 7, 8, 9, 5], [2, 3, 4, 0, 1, 7, 8, 9, 5, 6],
   [3, 4, 0, 1, 2, 8, 9, 5, 6, 7], [4, 0, 1, 2, 3, 9, 5, 6, 7, 8], [5, 9, 8, 7, 6, 0, 4, 3, 2, 1],
@@ -74,348 +34,354 @@ const VERHOEFF_P = [
   [2, 7, 9, 3, 8, 0, 6, 4, 1, 5], [7, 0, 4, 6, 9, 1, 3, 2, 5, 8],
 ]
 
-/** True for a 12-digit number that could be a real Aadhaar: starts with 2-9 and passes Verhoeff. */
-export function isValidAadhaarNumber(digits: string): boolean {
-  if (!/^[2-9]\d{11}$/.test(digits)) return false
+function verhoeff(digits: string, offset: number): number {
   let c = 0
-  const reversed = digits.split('').reverse()
-  for (let i = 0; i < reversed.length; i++) {
-    c = VERHOEFF_D[c][VERHOEFF_P[i % 8][Number(reversed[i])]]
-  }
-  return c === 0
+  for (let i = 0; i < digits.length; i++) c = VERHOEFF_D[c][VERHOEFF_P[(i + offset) % 8][+digits[digits.length - 1 - i]]]
+  return c
 }
 
-// Characters OCR commonly returns in place of digits on Aadhaar's printed number.
-const DIGIT_LOOKALIKES: Record<string, string> = {
-  O: '0', o: '0', D: '0', Q: '0', I: '1', i: '1', l: '1', '|': '1', '!': '1',
-  Z: '2', z: '2', S: '5', s: '5', B: '8', G: '6', b: '6', g: '9', q: '9',
+/** The check digit for an 11-digit prefix. Used to build synthetic test numbers. */
+export function verhoeffCheckDigit(prefix: string): string {
+  return String(VERHOEFF_D[verhoeff(prefix, 1)].indexOf(0))
 }
-const DIGIT_GROUP = '[0-9OoDQIil|!ZzSsBGbgq]{4}'
-// Three 4-character groups not glued to more digits on either side, so the first or last
-// 12 digits of the 16-digit VID ("VID: 9123 4567 8901 2345") are never taken as the Aadhaar.
+
+/** True for 12 digits starting with 2-9 whose Verhoeff checksum is right. */
+export function isValidAadhaarNumber(digits: string): boolean {
+  return /^[2-9]\d{11}$/.test(digits) && verhoeff(digits, 0) === 0
+}
+
+// Three groups of four, not attached to more digits on either side, so that part of a 16-digit
+// VID is never taken as an Aadhaar number.
+const G4 = `[${DIGIT_LIKE}]{4}`
 const AADHAAR_CANDIDATE = new RegExp(
-  `(?<![0-9][ \\t]{0,3})(?<![A-Za-z])(${DIGIT_GROUP})[ \\t]{0,3}(${DIGIT_GROUP})[ \\t]{0,3}(${DIGIT_GROUP})(?![ \\t]{0,3}[0-9])(?![A-Za-z])`,
+  `(?<![0-9][ \\t.\\-]{0,3})(?<![A-Za-z0-9])(${G4})([ \\t.\\-]{0,3})(${G4})[ \\t.\\-]{0,3}(${G4})(?![ \\t.\\-]{0,3}[0-9])(?![A-Za-z])`,
   'g',
 )
-const MASKED_AADHAAR = /(?:[xX*]{4})[ \t]{0,3}(?:[xX*]{4})[ \t]{0,3}([0-9]{4})(?![ \t]{0,3}[0-9])/
-const NON_AADHAAR_LINE = /\bvid\b|virtual\s*id|enrol|enroll|नामांकन|mobile|phone|pin\s*code/i
+const VID_CANDIDATE = /(?<!\d)\d{4}[ \t]{0,3}\d{4}[ \t]{0,3}\d{4}[ \t]{0,3}\d{4}(?!\d)/
+const MASKED_AADHAAR = /(?<![A-Za-z0-9])[xX*×%#KkOo0]{3,5}[ \t\-]{0,3}[xX*×%#KkOo0]{3,5}[ \t\-]{0,3}(\d{4})(?![ \t]{0,3}\d)/
+// Lines whose long number is something else.
+const NOT_AADHAAR_LINE =
+  /\bvid\b|virtual\s*id|enrol|नामांकन|mobile|phone|\bmob\b|\btel|pin\s*code|a\/c|account|acct|\bcif\b|customer|micr|\buan\b|universal account|udid|receipt|application|certificate\s*no|\bref|registration|ration|\brc\s*no|seat|roll|खाता|खाते|मोबाइल|मोबाईल/i
+const AADHAAR_CONTEXT = /aadha+r|uidai|unique\s*identification|आधार|विशिष्ट\s*पहचान|विशिष्ट\s*ओळख/i
 
-export interface AadhaarNumberResult {
-  lastFour: string
-  /** The full number passed the Verhoeff checksum, so it was very likely read correctly. */
-  checksumValid: boolean
-  /** The card is a masked Aadhaar (XXXX XXXX 1234), so only the last four digits exist. */
-  masked: boolean
+interface AadhaarHit {
+  digits: string
+  checksum: boolean
 }
 
-/**
- * Finds the Aadhaar number in OCR text. Tolerates common OCR digit confusions and Devanagari
- * digits, ignores the VID and enrolment numbers, and prefers a checksum-valid candidate.
- * The number is often printed more than once (front and back, or twice on e-Aadhaar), so
- * repeated readings of the same number win over one-off misreads.
- */
-export function extractAadhaarNumber(rawText: string): AadhaarNumberResult | undefined {
+/** Finds the most likely Aadhaar number. Repeated readings of the same number win over one-offs. */
+export function findAadhaar(rawText: string): AadhaarHit | undefined {
   const text = normalizeOcrDigits(rawText)
+  const hasContext = AADHAAR_CONTEXT.test(text)
+  const isBareNumber = !/[a-zऀ-॥॰-ॿ]{4}/i.test(text)
   const votes = new Map<string, number>()
-
-  for (const line of text.split(/\r?\n/)) {
-    if (NON_AADHAAR_LINE.test(line)) continue
+  for (const line of textLines(text)) {
+    if (NOT_AADHAAR_LINE.test(line) && !AADHAAR_CONTEXT.test(line)) continue
     for (const m of line.matchAll(AADHAAR_CANDIDATE)) {
-      const raw = m[1] + m[2] + m[3]
-      if ((raw.match(/[0-9]/g) ?? []).length < 10) continue
-      const digits = raw.replace(/[^0-9]/g, (ch) => DIGIT_LOOKALIKES[ch] ?? ch)
+      const raw = m[1] + m[3] + m[4]
+      if ((raw.match(/\d/g) ?? []).length < 9) continue
+      // Other 12-digit numbers are usually printed unbroken, so those need the word Aadhaar nearby.
+      const grouped = m[2].length > 0
+      if (!grouped && !hasContext && !isBareNumber) continue
+      const digits = toDigits(raw)
       if (/^\d{12}$/.test(digits)) votes.set(digits, (votes.get(digits) ?? 0) + 1)
     }
   }
-
-  const ranked = [...votes.entries()].sort((a, b) => b[1] - a[1])
-  const valid = ranked.find(([digits]) => isValidAadhaarNumber(digits))
-  if (valid) return { lastFour: valid[0].slice(-4), checksumValid: true, masked: false }
-
-  const masked = text.match(MASKED_AADHAAR)
-  if (masked) return { lastFour: masked[1], checksumValid: true, masked: true }
-
-  const plausible = ranked.find(([digits]) => /^[2-9]/.test(digits))
-  if (plausible) return { lastFour: plausible[0].slice(-4), checksumValid: false, masked: false }
-
-  return undefined
+  const ranked = [...votes].sort((a, b) => b[1] - a[1]).map(([digits]) => digits)
+  const valid = ranked.find(isValidAadhaarNumber)
+  if (valid) return { digits: valid, checksum: true }
+  return ranked.length > 0 ? { digits: ranked[0], checksum: false } : undefined
 }
 
-const DATE_PART = String.raw`([0-3]?\d)\s?[\/\-.]\s?([01]?\d)\s?[\/\-.]\s?((?:19|20)\d{2})`
-const DOB_LABEL = String.raw`(?:d\s?[o0]\s?b|date\s*of\s*birth|birth\s*date|जन्म\s*तिथि|जन्म\s*तारीख|जन्मतारीख|जन्म\s*दिनांक)`
-const LABELLED_DOB = new RegExp(`${DOB_LABEL}[^0-9\\n]{0,15}${DATE_PART}`, 'i')
-const YEAR_OF_BIRTH = /(?:year\s*of\s*birth|y\s?[o0]\s?b|जन्म\s*वर्ष)[^0-9\n]{0,15}((?:19|20)\d{2})/i
-const ANY_DATE = new RegExp(DATE_PART, 'g')
-// Lines carrying dates that are not the date of birth.
-const NON_DOB_DATE_LINE = /issue|download|generat|print|valid|जारी|डाउनलोड/i
-
-function formatDate(d: string, m: string, y: string): string | undefined {
-  const day = Number(d)
-  const month = Number(m)
-  const year = Number(y)
-  if (day < 1 || day > 31 || month < 1 || month > 12) return undefined
-  if (year < 1900 || year > new Date().getFullYear()) return undefined
-  return `${String(day).padStart(2, '0')}/${String(month).padStart(2, '0')}/${year}`
+/** True for a masked card, which prints XXXX XXXX 1234. */
+export function isMaskedAadhaar(rawText: string): boolean {
+  return MASKED_AADHAAR.test(normalizeOcrDigits(rawText))
 }
 
-/** Reads the date of birth (DD/MM/YYYY) or year of birth from Aadhaar OCR text. */
-export function extractAadhaarDob(rawText: string): string | undefined {
+export function validateAadhaar(rawText: string): ValidatorResult {
+  const hit = findAadhaar(rawText)
+  if (hit?.checksum) return result('valid', masked('aadhaar', hit.digits, 'valid'))
+
   const text = normalizeOcrDigits(rawText)
+  const maskedCard = text.match(MASKED_AADHAAR)
+  if (maskedCard) return result('format_only', masked('aadhaar', maskedCard[1], 'format_only'))
 
-  const labelled = text.match(LABELLED_DOB)
-  if (labelled) {
-    const date = formatDate(labelled[1], labelled[2], labelled[3])
-    if (date) return date
-  }
-
-  const yob = text.match(YEAR_OF_BIRTH)
-  if (yob && Number(yob[1]) <= new Date().getFullYear()) return yob[1]
-
-  // Label misread: fall back to the first plausible date not on an issue/download-date line.
-  for (const line of text.split(/\r?\n/)) {
-    if (NON_DOB_DATE_LINE.test(line)) continue
-    for (const m of line.matchAll(ANY_DATE)) {
-      const date = formatDate(m[1], m[2], m[3])
-      if (date) return date
-    }
-  }
-  return undefined
+  if (hit) return result('invalid', masked('aadhaar', hit.digits, 'invalid'), ['aadhaarNumberUnclear'])
+  if (VID_CANDIDATE.test(text)) return result('invalid', {}, ['aadhaarVidOnly'])
+  return result('unreadable', {}, ['aadhaarNumberNotFound'])
 }
 
-const AADHAAR_ANCHOR_LINE = new RegExp(`${DOB_LABEL}|year\\s*of\\s*birth|\\bmale\\b|\\bfemale\\b|पुरुष|महिला`, 'i')
+// --- Codes with a fixed letter/digit layout ----------------------------------------------------
 
-const LATIN = 'A-Za-z'
-const DEVANAGARI = 'ऀ-ॿ'
-
-function looksLikeName(line: string, letterClass: string): string | undefined {
-  const letters = (line.match(new RegExp(`[${letterClass}]`, 'g')) ?? []).length
-  const nonSpace = line.replace(/\s/g, '').length
-  // Mostly real letters: OCR noise lines are full of symbols and stray digits.
-  if (nonSpace === 0 || letters / nonSpace < 0.8) return undefined
-  const cleaned = line.replace(new RegExp(`[^${letterClass}\\s.]`, 'g'), '').replace(/\s+/g, ' ').trim()
-  const words = cleaned.split(' ').filter(Boolean)
-  if (words.length < 1 || words.length > 5) return undefined
-  if (!words.some((w) => w.replace('.', '').length >= 3)) return undefined
-  if (words.filter((w) => w.length === 1).length > 1) return undefined
-  if (isKnownNonName(cleaned) || /government|india|authority|aadhaar|aadhar|सरकार|आधार/i.test(cleaned)) return undefined
-  return cleaned
+interface CodeHit {
+  value: string
+  fixes: number
 }
 
 /**
- * Aadhaar cards have no "Name:" label. The name sits directly above the DOB line, usually
- * as a Hindi line followed by an English line, so look upward from the DOB/gender line and
- * prefer the English (Latin-script) name since that is what profiles are stored in.
+ * Looks for a code of a fixed layout anywhere in the text, correcting look-alike characters only
+ * where the layout says which kind of character must be there. Fewest corrections wins.
  */
-function extractAadhaarName(text: string): string | undefined {
-  const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean)
-  const anchor = lines.findIndex((l) => AADHAAR_ANCHOR_LINE.test(l))
-  if (anchor > 0) {
-    const above = lines.slice(Math.max(0, anchor - 3), anchor).reverse()
-    for (const line of above) {
-      const latin = looksLikeName(line, LATIN)
-      if (latin) return latin
-    }
-    for (const line of above) {
-      const devanagari = looksLikeName(line, DEVANAGARI)
-      if (devanagari) return devanagari
-    }
+function findCode(rawText: string, template: string, maxFixes: number, accept: (value: string) => boolean): CodeHit | undefined {
+  const size = template.length
+  const digitSlots = [...template].flatMap((c, i) => (c === '9' ? [i] : []))
+  let best: (CodeHit & { votes: number }) | undefined
+  const seen = new Map<string, number>()
+  const consider = (raw: string, penalty: number) => {
+    // Most digits must really have been read as digits, or ordinary words would qualify.
+    const realDigits = digitSlots.filter((k) => raw[k] >= '0' && raw[k] <= '9').length
+    if (realDigits < Math.ceil(digitSlots.length * 0.6)) return
+    const fit = fitTemplate(raw, template)
+    if (!fit || fit.fixes + penalty > maxFixes || !accept(fit.value)) return
+    const fixes = fit.fixes + penalty
+    const votes = (seen.get(fit.value) ?? 0) + 1
+    seen.set(fit.value, votes)
+    if (!best || fixes < best.fixes || (fixes === best.fixes && votes > best.votes)) best = { value: fit.value, fixes, votes }
   }
-  return extractName(text)
-}
-
-function extractAccountLastFour(text: string): string | undefined {
-  const matches = text.match(new RegExp(ACCOUNT_NUMBER_PATTERN, 'g'))
-  if (!matches || matches.length === 0) return undefined
-  const best = matches.sort((a, b) => b.length - a.length)[0]
-  return best.slice(-4)
-}
-
-function extractIfsc(text: string): string | undefined {
-  const m = text.match(IFSC_PATTERN)
-  return m ? m[0] : undefined
-}
-
-function extractLatestYear(text: string): number | undefined {
-  const matches = text.match(YEAR_PATTERN)
-  if (!matches || matches.length === 0) return undefined
-  const years = matches.map((y) => parseInt(y, 10)).filter((y) => y >= 1950 && y <= new Date().getFullYear())
-  if (years.length === 0) return undefined
-  return Math.max(...years)
-}
-
-function extractIncomeAmount(text: string): string | undefined {
-  const m = text.match(INCOME_AMOUNT_PATTERN)
-  return m ? m[0].trim() : undefined
-}
-
-function hasSurveyIdentifier(text: string): boolean {
-  return SURVEY_PATTERN.test(text)
-}
-
-function textLength(text: string): number {
-  return text.replace(/\s/g, '').length
-}
-
-function makeIssue(code: string, severity: 'warning' | 'critical', messageKey: string, suggestionKey: string): DocumentIssue {
-  return { code, severity, messageKey, suggestionKey }
-}
-
-function baseConfidence(issues: DocumentIssue[], ocrConfidence: number | undefined): Confidence {
-  const critical = issues.filter((i) => i.severity === 'critical').length
-  if (critical > 0) return 'low'
-  if (issues.length >= 2) return 'medium'
-  if (typeof ocrConfidence === 'number' && ocrConfidence < 55) return 'medium'
-  return 'high'
-}
-
-function statusFromIssues(issues: DocumentIssue[], text: string): ReadinessStatus {
-  if (textLength(text) < 15) return 'unclear'
-  if (issues.some((i) => i.severity === 'critical')) return 'warning'
-  if (issues.length > 0) return 'warning'
-  return 'ready'
-}
-
-export interface ValidationInput {
-  documentType: DocumentType
-  text: string
-  ocrConfidence?: number
-  profileName?: string
-}
-
-export interface ValidationOutput {
-  status: ReadinessStatus
-  confidence: Confidence
-  issues: DocumentIssue[]
-  extractedFields: ExtractedFields
-  extractedName?: string
-}
-
-function extractName(text: string): string | undefined {
-  return extractCandidateName(text, NAME_LABELS)
-}
-
-export function validateDocument(input: ValidationInput): ValidationOutput {
-  const { documentType, text, ocrConfidence } = input
-  const issues: DocumentIssue[] = []
-  const extractedFields: ExtractedFields = {}
-
-  if (textLength(text) < 15) {
-    issues.push(makeIssue('text_too_short', 'critical', 'textTooShort', 'textTooShort'))
-    return { status: 'unclear', confidence: 'low', issues, extractedFields }
-  }
-
-  const detection = detectDocumentType(text, documentType)
-  extractedFields.documentTypeDetected = detection.detectedType ?? undefined
-  if (detection.conflictsWithExpected) {
-    issues.push(makeIssue('doc_type_mismatch', 'critical', 'docTypeMismatch', 'docTypeMismatch'))
-  }
-
-  const name = documentType === 'aadhaar' ? extractAadhaarName(text) : extractName(text)
-  extractedFields.name = name
-  if (!name) {
-    issues.push(makeIssue('name_unreadable', 'warning', 'nameUnreadable', 'nameUnreadable'))
-  }
-
-  switch (documentType) {
-    case 'aadhaar': {
-      const aadhaar = extractAadhaarNumber(text)
-      extractedFields.aadhaarLastFour = aadhaar?.lastFour
-      if (!aadhaar) {
-        issues.push(makeIssue('aadhaar_number_not_found', 'critical', 'aadhaarNumberNotFound', 'aadhaarNumberNotFound'))
-      } else if (!aadhaar.checksumValid) {
-        issues.push(makeIssue('aadhaar_number_unclear', 'warning', 'aadhaarNumberUnclear', 'aadhaarNumberUnclear'))
+  for (const line of textLines(normalizeOcrDigits(rawText))) {
+    // Join up to four neighbouring pieces, because OCR and printers put gaps inside codes.
+    const parts = line.split(/[\s\-/:.,;()[{}'"_=]+/).filter(Boolean)
+    for (let i = 0; i < parts.length; i++) {
+      let joined = ''
+      for (let j = i; j < Math.min(parts.length, i + 4) && joined.length < size; j++) {
+        joined += parts[j]
+        if (joined.length === size) consider(joined, 0)
+        else if (joined.length === size + 1) for (const raw of withoutDoubled(joined)) consider(raw, 1)
       }
-
-      const dob = extractAadhaarDob(text)
-      extractedFields.dateOfBirth = dob
-      if (!dob) issues.push(makeIssue('dob_not_found', 'warning', 'dobNotFound', 'dobNotFound'))
-      break
     }
-    case 'bank_passbook': {
-      const acctLast4 = extractAccountLastFour(text)
-      extractedFields.accountNumberLastFour = acctLast4
-      if (!acctLast4) issues.push(makeIssue('account_number_not_found', 'critical', 'accountNumberNotFound', 'accountNumberNotFound'))
-
-      const ifsc = extractIfsc(text)
-      extractedFields.ifsc = ifsc
-      if (!ifsc) issues.push(makeIssue('ifsc_not_found', 'warning', 'ifscNotFound', 'ifscNotFound'))
-
-      const looksLikeDetailsPage = /branch|ifsc|bank|खाते|बँक|बैंक/i.test(text)
-      if (!looksLikeDetailsPage) issues.push(makeIssue('not_details_page', 'warning', 'notDetailsPage', 'notDetailsPage'))
-      break
-    }
-    case 'income_certificate': {
-      const amount = extractIncomeAmount(text)
-      extractedFields.incomeAmount = amount
-      if (!amount) issues.push(makeIssue('income_amount_not_found', 'warning', 'incomeAmountNotFound', 'incomeAmountNotFound'))
-
-      const hasAuthority = /tehsildar|mamlatdar|collector|तहसीलदार/i.test(text)
-      if (!hasAuthority) issues.push(makeIssue('issuing_authority_not_found', 'warning', 'issuingAuthorityNotFound', 'issuingAuthorityNotFound'))
-      else extractedFields.issuingAuthority = 'present'
-
-      const year = extractLatestYear(text)
-      extractedFields.year = year
-      if (year) {
-        const currentYear = new Date().getFullYear()
-        if (currentYear - year > 1) {
-          issues.push(makeIssue('certificate_outdated', 'warning', 'certificateOutdated', 'certificateOutdated'))
-        }
-      }
-      break
-    }
-    case 'ration_card': {
-      const hasRationTerms = countKeywordHits(text, DOCUMENT_KEYWORDS.ration_card) > 0
-      if (!hasRationTerms) issues.push(makeIssue('ration_terms_not_found', 'warning', 'rationTermsNotFound', 'rationTermsNotFound'))
-
-      const hasFamilyInfo = /member|family|परिवार|सदस्य/i.test(text)
-      if (!hasFamilyInfo) issues.push(makeIssue('family_info_not_found', 'warning', 'familyInfoNotFound', 'familyInfoNotFound'))
-      break
-    }
-    case 'land_record': {
-      const hasIdentifier = hasSurveyIdentifier(text)
-      if (!hasIdentifier) issues.push(makeIssue('land_identifier_not_found', 'critical', 'landIdentifierNotFound', 'landIdentifierNotFound'))
-
-      if (name) {
-        const tokens = name.split(' ')
-        if (tokens.some((t) => t.length <= 2)) {
-          issues.push(makeIssue('owner_name_initials', 'warning', 'ownerNameInitials', 'ownerNameInitials'))
-        }
-      }
-      break
-    }
-    case 'caste_certificate': {
-      const hasCasteTerms = countKeywordHits(text, DOCUMENT_KEYWORDS.caste_certificate) > 0
-      if (!hasCasteTerms) issues.push(makeIssue('caste_terms_not_found', 'warning', 'casteTermsNotFound', 'casteTermsNotFound'))
-
-      const hasAuthority = /tehsildar|collector|deputy commissioner|sdo|तहसीलदार/i.test(text)
-      if (!hasAuthority) issues.push(makeIssue('issuing_authority_not_found', 'warning', 'issuingAuthorityNotFound', 'issuingAuthorityNotFound'))
-
-      const hasRefNumber = /\b[A-Z0-9]{5,}\b/.test(text.replace(/\s/g, ''))
-      if (!hasRefNumber) issues.push(makeIssue('reference_number_not_found', 'warning', 'referenceNumberNotFound', 'referenceNumberNotFound'))
-      break
-    }
-    case 'domicile_certificate': {
-      const hasDomicileTerms = countKeywordHits(text, DOCUMENT_KEYWORDS.domicile_certificate) > 0
-      if (!hasDomicileTerms) issues.push(makeIssue('domicile_terms_not_found', 'warning', 'domicileTermsNotFound', 'domicileTermsNotFound'))
-
-      const hasAuthority = /tehsildar|collector|sdo|तहसीलदार/i.test(text)
-      if (!hasAuthority) issues.push(makeIssue('issuing_authority_not_found', 'warning', 'issuingAuthorityNotFound', 'issuingAuthorityNotFound'))
-
-      const year = extractLatestYear(text)
-      const hasRefNumber = /\b[A-Z0-9]{5,}\b/.test(text.replace(/\s/g, ''))
-      if (!year && !hasRefNumber) issues.push(makeIssue('date_or_ref_not_found', 'warning', 'dateOrRefNotFound', 'dateOrRefNotFound'))
-      break
-    }
-    case 'passport_photo':
-    case 'other':
-    default:
-      break
   }
-
-  const status = statusFromIssues(issues, text)
-  const confidence = baseConfidence(issues, ocrConfidence)
-
-  return { status, confidence, issues, extractedFields, extractedName: name }
+  return best as CodeHit | undefined
 }
 
-export { maskLastFour }
+// --- PAN ---------------------------------------------------------------------------------------
+
+/** 4th character: the kind of holder. P is an individual. */
+const PAN_HOLDER_TYPES = 'PCHFATBLJG'
+
+export function findPan(text: string): CodeHit | undefined {
+  return (
+    findCode(text, 'AAAAA9999A', 3, (v) => PAN_HOLDER_TYPES.includes(v[3])) ?? findCode(text, 'AAAAA9999A', 0, () => true)
+  )
+}
+
+/**
+ * There is no public PAN checksum, so the best possible level is "format_only".
+ * `names` are the printed name and, if known, the profile name.
+ */
+export function validatePan(text: string, names: (string | undefined)[] = []): ValidatorResult {
+  const hit = findPan(text)
+  if (!hit) return result('unreadable', {}, ['idNotFound'])
+  if (!PAN_HOLDER_TYPES.includes(hit.value[3])) return result('invalid', masked('pan', hit.value, 'invalid'), ['idInvalid'])
+
+  const reasons: IssueKey[] = []
+  if (hit.value[3] === 'P') {
+    const known = names.map((n) => surnameInitials(n)).filter((s) => s.length > 0)
+    if (known.length > 0 && !known.some((s) => s.includes(hit.value[4]))) reasons.push('panSurnameMismatch')
+  }
+  return result('format_only', masked('pan', hit.value, 'format_only'), reasons)
+}
+
+/**
+ * Letters the 5th PAN character may be: the surname's initial. A single-word name is its own
+ * surname, and where the name ends in an initial (common in South India) any word may be it.
+ */
+function surnameInitials(name: string | undefined): string {
+  const words = transliterateName(name ?? '').toUpperCase().match(/[A-Z]+/g) ?? []
+  if (words.length === 0) return ''
+  const last = words[words.length - 1]
+  return last.length === 1 ? words.map((w) => w[0]).join('') : last[0]
+}
+
+// --- Voter ID, driving licence, passport -------------------------------------------------------
+
+export function findVoterId(text: string): CodeHit | undefined {
+  return findCode(text, 'AAA9999999', 2, () => true)
+}
+
+export function validateVoterId(text: string): ValidatorResult {
+  const hit = findVoterId(text)
+  return hit ? result('format_only', masked('voter_id', hit.value, 'format_only')) : result('unreadable', {}, ['idNotFound'])
+}
+
+const STATE_CODES = new Set(
+  'AN AP AR AS BR CG CH DD DL DN GA GJ HP HR JH JK KA KL LA LD MH ML MN MP MZ NL OD OR PB PY RJ SK TG TN TR TS UA UK UP WB'.split(' '),
+)
+
+export function findDrivingLicence(text: string): CodeHit | undefined {
+  const accept = (v: string) => {
+    const year = +v.slice(4, 8)
+    return STATE_CODES.has(v.slice(0, 2)) && year >= 1950 && year <= new Date().getFullYear()
+  }
+  return findCode(text, 'AA9999999999999', 3, accept)
+}
+
+export function validateDrivingLicence(text: string): ValidatorResult {
+  const hit = findDrivingLicence(text)
+  return hit ? result('format_only', masked('driving_licence', hit.value, 'format_only')) : result('unreadable', {}, ['idNotFound'])
+}
+
+const PASSPORT_NUMBER = /^[A-PR-WY][1-9]\d{5}[1-9]$/
+
+function mrzCheckDigit(s: string): number {
+  const weights = [7, 3, 1]
+  const value = (c: string) => (c === '<' ? 0 : c >= 'A' ? c.charCodeAt(0) - 55 : +c)
+  return [...s].reduce((sum, c, i) => sum + value(c) * weights[i % 3], 0) % 10
+}
+
+/** Second line of the machine-readable zone: number, check digit, then IND and the date of birth. */
+function findMrzPassport(text: string): string | undefined {
+  for (const line of textLines(text)) {
+    const compact = line.replace(/\s/g, '').toUpperCase()
+    const m = compact.match(/([A-Z][0-9OIZSB]{7})[<KC(]([0-9OIZSB])[I1L]ND/)
+    if (!m) continue
+    const number = fitTemplate(m[1], 'A9999999')?.value
+    if (number && mrzCheckDigit(`${number}<`) === +toDigits(m[2])) return number
+  }
+  return undefined
+}
+
+export function findPassport(text: string): (CodeHit & { mrz: boolean }) | undefined {
+  const mrz = findMrzPassport(text)
+  if (mrz && PASSPORT_NUMBER.test(mrz)) return { value: mrz, fixes: 0, mrz: true }
+  const hit = findCode(text, 'A9999999', 1, (v) => PASSPORT_NUMBER.test(v))
+  return hit && { ...hit, mrz: false }
+}
+
+export function validatePassport(text: string): ValidatorResult {
+  const hit = findPassport(text)
+  if (!hit) return result('unreadable', {}, ['idNotFound'])
+  const level = hit.mrz ? 'valid' : 'format_only'
+  return result(level, masked('passport', hit.value, level))
+}
+
+// --- Bank --------------------------------------------------------------------------------------
+
+const IFSC_LABEL = /\bi?\s?f\s?s\s?c|आई\s?एफ\s?एस|आयएफएस/i
+
+export function findIfsc(rawText: string): string | undefined {
+  let loose: string | undefined
+  for (const line of textLines(normalizeOcrDigits(rawText))) {
+    const exact = line.match(/(?<![A-Z0-9])[A-Z]{4}0[A-Z0-9]{6}(?![A-Z0-9])/)
+    const labelled = IFSC_LABEL.test(line)
+    const tokens = (line.match(/(?<![A-Za-z0-9])[A-Za-z0-9|]{11,12}(?![A-Za-z0-9])/g) ?? []).flatMap((t) =>
+      t.length === 11 ? [t] : labelled ? withoutDoubled(t) : [],
+    )
+    for (const token of tokens) {
+      // Most branch codes are all digits; a few banks use letters, so only tidy mostly-numeric ones.
+      const numericBranch = (token.slice(5).match(/\d/g) ?? []).length >= 4
+      const fit = fitTemplate(token, numericBranch ? 'AAAA9999999' : 'AAAA9******')
+      if (!fit || fit.value[4] !== '0' || fit.fixes > 3) continue
+      if (labelled) return fit.value
+      if (fit.fixes === 0) loose ??= fit.value
+    }
+    if (exact) loose ??= exact[0]
+  }
+  return loose
+}
+
+const ACCOUNT_LABEL = /a\s?\/\s?c\b|account\s*(?:no|num|#)|acc(?:t|ount)?\.?\s*no|savings?\s*(?:bank\s*)?a|खाता\s*(?:सं|क्र|नं)|खाते\s*(?:क्र|नं)/i
+const NOT_ACCOUNT_LINE = /mobile|phone|\bmob\b|\btel|\bcif\b|customer|micr|pin|aadha+r|आधार|\bpan\b|nominee|ckyc|मोबा|toll|fax/i
+
+export function findAccountNumber(rawText: string): string | undefined {
+  const lines = textLines(normalizeOcrDigits(rawText))
+  const numberIn = (s: string): string | undefined => {
+    const runs = (s.match(new RegExp(`(?<![A-Za-z0-9])[${DIGIT_LIKE}](?:[ \\-]?[${DIGIT_LIKE}]){8,17}(?![A-Za-z0-9])`, 'g')) ?? [])
+      .map((r) => r.replace(/[ \-]/g, ''))
+      .filter((r) => (r.match(/\d/g) ?? []).length >= r.length * 0.75)
+      .map(toDigits)
+    return runs.sort((a, b) => b.length - a.length)[0]
+  }
+  for (let i = 0; i < lines.length; i++) {
+    const label = lines[i].match(ACCOUNT_LABEL)
+    if (!label) continue
+    const after = numberIn(lines[i].slice(label.index! + label[0].length))
+    if (after) return after
+    const next = lines[i + 1]
+    if (next && !NOT_ACCOUNT_LINE.test(next)) {
+      const below = numberIn(next)
+      if (below) return below
+    }
+  }
+  // No readable label: take a lone 11-18 digit number. Shorter ones are usually MICR or mobile.
+  for (const line of lines) {
+    if (NOT_ACCOUNT_LINE.test(line)) continue
+    const n = numberIn(line)
+    if (n && n.length >= 11) return n
+  }
+  return undefined
+}
+
+export function validateBankPassbook(text: string): ValidatorResult {
+  const account = findAccountNumber(text)
+  const ifsc = findIfsc(text)
+  const reasons: IssueKey[] = []
+  if (!account) reasons.push('accountNumberNotFound')
+  if (!ifsc) reasons.push('ifscNotFound')
+  if (!account) return result('unreadable', {}, reasons)
+  return result('format_only', masked('account', account, 'format_only'), reasons)
+}
+
+// --- Other numbered cards ----------------------------------------------------------------------
+
+export function findUdyam(rawText: string): string | undefined {
+  const text = normalizeOcrDigits(rawText).toUpperCase()
+  const m = text.match(new RegExp(`U[DO0]Y[A4]M\\s?[-–—_.]?\\s?([A-Z0-9]{2})\\s?[-–—_.]?\\s?([${DIGIT_LIKE}]{2})\\s?[-–—_.]?\\s?([${DIGIT_LIKE}]{7})(?![0-9])`))
+  const state = m && fitTemplate(m[1], 'AA')?.value
+  if (!m || !state || !STATE_CODES.has(state)) return undefined
+  const value = `UDYAM-${state}-${toDigits(m[2])}-${toDigits(m[3])}`
+  return /^UDYAM-[A-Z]{2}-\d{2}-\d{7}$/.test(value) ? value : undefined
+}
+
+export function validateUdyam(text: string): ValidatorResult {
+  const value = findUdyam(text)
+  return value ? result('format_only', masked('udyam', value, 'format_only')) : result('unreadable', {}, ['idNotFound'])
+}
+
+/** UDID: two state letters and 16 digits. */
+export function findUdid(text: string): CodeHit | undefined {
+  return findCode(text, 'AA9999999999999999', 3, (v) => STATE_CODES.has(v.slice(0, 2)))
+}
+
+/** e-Shram UAN: 12 digits next to its label. It has no public checksum. */
+export function findEshramUan(rawText: string): string | undefined {
+  const lines = textLines(normalizeOcrDigits(rawText))
+  for (let i = 0; i < lines.length; i++) {
+    if (!/\buan\b|universal\s*account/i.test(lines[i])) continue
+    for (const line of [lines[i], lines[i + 1] ?? '']) {
+      const m = line.match(new RegExp(`(?<![0-9A-Za-z])${G4}[ \\-]{0,3}${G4}[ \\-]{0,3}${G4}(?![0-9])`))
+      const digits = m && toDigits(m[0].replace(/[ \-]/g, ''))
+      if (digits && /^\d{12}$/.test(digits)) return digits
+    }
+  }
+  return undefined
+}
+
+export function validateEshram(text: string): ValidatorResult {
+  const uan = findEshramUan(text)
+  return uan ? result('format_only', masked('eshram', uan, 'format_only')) : result('unreadable', {}, ['idNotFound'])
+}
+
+/** MGNREGA job card: state, district, block, panchayat, village / family, e.g. MH-12-034-056-001/123. */
+export function findJobCard(rawText: string): string | undefined {
+  const D = `[${DIGIT_LIKE}]`
+  const re = new RegExp(`(?<![A-Za-z0-9])([A-Za-z]{2})\\s?[-–]\\s?(${D}{2})\\s?[-–]\\s?(${D}{3})\\s?[-–]\\s?(${D}{3})\\s?[-–]\\s?(${D}{3})\\s?[/|]\\s?(${D}{1,6})(?!\\d)`)
+  const m = normalizeOcrDigits(rawText).match(re)
+  if (!m || !STATE_CODES.has(m[1].toUpperCase())) return undefined
+  return [m[1].toUpperCase(), ...m.slice(2).map(toDigits)].join('')
+}
+
+export function validateJobCard(text: string): ValidatorResult {
+  const value = findJobCard(text)
+  return value ? result('format_only', masked('job_card', value, 'format_only')) : result('unreadable', {}, ['idNotFound'])
+}
+
+/** Ration card numbers differ by state, so only a labelled number is taken, and only its last four kept. */
+export function findRationCardNumber(rawText: string): string | undefined {
+  for (const line of textLines(normalizeOcrDigits(rawText))) {
+    const m = line.match(/(?:ration\s*card|\brc|\bcard|राशन\s*कार्ड|रेशन\s*कार्ड|शिधापत्रिका)\s*(?:no|number|num|संख्या|क्रमांक|क्र|नंबर)[^A-Za-z0-9]{0,6}([A-Z]{0,4}[ \-]?\d[\d \-]{6,16}\d)/i)
+    if (m) return m[1].replace(/[^A-Za-z0-9]/g, '')
+  }
+  return undefined
+}
+
+export { masked as maskedId, result as validatorResult }

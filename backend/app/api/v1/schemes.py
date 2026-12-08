@@ -17,14 +17,17 @@ authentication dependency is wired up.
 import logging
 
 import numpy as np
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query
+from pydantic import TypeAdapter
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.db.session import get_db
+from app.core import cache
+from app.db.session import SessionLocal, get_db
 from app.models.scheme import Scheme
 from app.schemas.scheme import (
     MatchReason as MatchReasonOut,
+    MissingFact,
     PaginatedSchemes,
     ParsedVoiceProfile,
     SchemeComparison,
@@ -33,16 +36,19 @@ from app.schemas.scheme import (
     SchemeMatch,
     SchemeMatchIn,
     SchemeOut,
+    SchemeRefineOut,
     SchemeSearchIn,
     VoiceSchemeSearchIn,
     VoiceSchemeSearchOut,
 )
+from app.services import search_cache
 from app.services.embedding_service import embedding_service
 from app.services.matching_service import (
     UserProfile,
     get_matches,
     match_schemes as strict_match,
 )
+from app.services.scheme_lookup import base_language, find_published_scheme
 from app.services.search_service import hybrid_search
 from app.services.voice_profile_service import parse_profile
 
@@ -166,6 +172,18 @@ def list_schemes(
     )
 
 
+# Restored (removed in 2b600c6): frontend/lib/api.ts getScheme() calls this
+# from both Full mode (scheme detail panel) and Simple mode. Looks up by
+# scheme_code, not the UUID.
+@router.get("/{scheme_id}", response_model=SchemeDetail)
+def get_scheme(scheme_id: str, lang: str = "en", db: Session = Depends(get_db)):
+    """scheme_id: a scheme_code or a UUID. lang: "hi" or a locale such as "hi-IN"."""
+    scheme = find_published_scheme(db, scheme_id)
+    if scheme is None:
+        raise HTTPException(status_code=404, detail=f"Scheme '{scheme_id}' not found")
+    return _to_scheme_detail(scheme, base_language(lang))
+
+
 @router.post("/search", response_model=list[SchemeMatch])
 def search_schemes(body: SchemeSearchIn, db: Session = Depends(get_db)):
     """Public search without personalized eligibility filtering."""
@@ -178,14 +196,62 @@ def search_schemes(body: SchemeSearchIn, db: Session = Depends(get_db)):
     return [_to_scheme_match(result, body.language) for result in results]
 
 
+# (scheme_code, language) pairs whose name has been sent for translation by this process.
+_names_requested: set[tuple[str, str]] = set()
+
+
+def _in_english(name: str | None) -> bool:
+    """True when a name stored for another language is missing or still the English one (no letter outside ASCII)."""
+    return not any(ord(ch) > 127 and ch.isalpha() for ch in name or "")
+
+
+def _refresh_names_in(db: Session, codes: list[str], lang: str) -> None:
+    """Has ensure_translated redo the names of `codes` that are stored in English, and saves what comes back."""
+    from app.services.lazy_translate import ensure_translated
+
+    before = {}
+    for scheme in db.scalars(select(Scheme).where(Scheme.scheme_code.in_(codes))).all():
+        stored = dict(scheme.translations or {})
+        entry = dict(stored.get(lang) or {})
+        if _in_english(entry.get("name")):
+            before[scheme] = scheme.translations
+            entry.pop("name", None)          # ensure_translated only fills a name that is not there
+            scheme.translations = {**stored, lang: entry}
+    ensure_translated(db, list(before), lang)
+    for scheme, translations in before.items():
+        if not ((scheme.translations or {}).get(lang) or {}).get("name"):
+            scheme.translations = translations   # no answer this time: keep the stored name and ask again later
+            _names_requested.discard((scheme.scheme_code, lang))
+    db.commit()
+
+
+def _refresh_names(codes: list[str], lang: str) -> None:
+    """Runs after the response has been sent, with a session of its own. Never raises."""
+    db = SessionLocal()
+    try:
+        _refresh_names_in(db, codes, lang)
+    except Exception:
+        db.rollback()
+        _names_requested.difference_update((code, lang) for code in codes)
+        logger.exception("could not refresh scheme names for %s", lang)
+    finally:
+        db.close()
+
+
 @router.post("/voice-search", response_model=VoiceSchemeSearchOut)
 def voice_search_schemes(
     body: VoiceSchemeSearchIn,
+    background_tasks: BackgroundTasks,
     db: Session = Depends(get_db),
 ):
     """
     Public voice/text search. Parses the user's profile, then matches
     published schemes against the parsed eligibility information.
+
+    Names come from the stored translations. A result whose name for
+    body.language is still in English is answered as it is, so the first
+    answer is not held up by the LLM, and is translated after the response;
+    later searches show it in the language.
     """
     parsed = parse_profile(body.text, body.language)
 
@@ -213,6 +279,40 @@ def voice_search_schemes(
         query_embedding,
         limit=body.limit,
     )
+
+    # The schemes smart-search (Full mode) returns for the same text and language. If it fails or
+    # returns nothing, the strict-match results above are answered as before.
+    smart: list[SchemeMatch] = []
+    try:
+        smart = smart_search_schemes(
+            SchemeSearchIn(query=body.text, language=body.language, limit=body.limit), db
+        )[: body.limit]
+    except Exception:
+        db.rollback()
+        logger.exception("voice-search: smart-search failed, using the strict match")
+    if smart:
+        return VoiceSchemeSearchOut(
+            parsed_profile=ParsedVoiceProfile(**parsed),
+            # the cards in Simple mode show the explanation sentence, not smart-search's status and tier codes
+            results=[
+                m.model_copy(update={"reasons": [r for r in m.reasons if r.factor == "llm_eligibility"]})
+                for m in smart
+            ],
+            missing_fields=outcome.missing_fields,
+        )
+
+    from app.services.lazy_translate import LANG_NAMES
+
+    if body.language in LANG_NAMES:
+        stale = [
+            result.scheme.scheme_code
+            for result in outcome.results
+            if _in_english(((result.scheme.translations or {}).get(body.language) or {}).get("name"))
+            and (result.scheme.scheme_code, body.language) not in _names_requested
+        ]
+        if stale:
+            _names_requested.update((code, body.language) for code in stale)
+            background_tasks.add_task(_refresh_names, stale, body.language)
 
     return VoiceSchemeSearchOut(
         parsed_profile=ParsedVoiceProfile(**parsed),
@@ -265,149 +365,123 @@ def compare_schemes(
         ]
     )
 
+SMART_SEARCH_CACHE_TTL = 600  # seconds
+_smart_search_results = TypeAdapter(list[SchemeMatch])
+
+
 @router.post("/smart-search", response_model=list[SchemeMatch])
 def smart_search_schemes(body: SchemeSearchIn, db: Session = Depends(get_db)):
-    import logging
-    import os
-    import re
+    """Redis-cached wrapper. The home page alone fires 6 fixed searches per
+    visit, and each uncached search holds a DB connection for seconds (LLM +
+    translation), which exhausted the connection pool. A cache hit returns
+    before the session touches the DB, so it uses no connection. Results
+    depend only on the request body, never on the user. Keys carry a code
+    stamp and SMART_SEARCH_CACHE=0 bypasses the cache (see search_cache)."""
+    from app.services import llm_client
+    from app.services.query_understanding import is_fallback
 
-    from app.services.candidate_filter import scheme_state_scope
-    from app.services.event_gate import blocked_enrolment, blocked_event
+    if not search_cache.enabled():
+        return _smart_search_uncached(body, db)
+    key = search_cache.result_key(body.model_dump())
+    hit = cache.get_bytes(key)
+    if hit is not None:
+        return _smart_search_results.validate_json(hit)
+    results = _smart_search_uncached(body, db)
+    # Don't pin what a passing LLM failure produced: an empty answer, a rules-only profile or untranslated text
+    if results and not is_fallback(body.query) and not llm_client.cooling_down():
+        cache.set_bytes(key, _smart_search_results.dump_json(results), SMART_SEARCH_CACHE_TTL)
+    return results
+
+
+def _versions_note(n):
+    return f"Other states have their own version of this scheme ({n} more). Add your state to see yours."
+
+
+def _smart_search_uncached(body: SchemeSearchIn, db: Session) -> list[SchemeMatch]:
     from app.services.lazy_translate import ensure_translated, translate_texts
-    from app.services.match_spec import (confidence, evaluate, explain_en, has_basis, has_facts,
-                                         normalize_profile, status_of)
-    from app.services.name_match import find_name_matches
-    from app.services.query_understanding import extract_profile_from_query
+    from app.services.match_spec import explain_parts, status_of
+    from app.services.search_decision import TIER_NAMES, run_search
 
-    log = logging.getLogger("smart_search")
-    top_n = int(os.environ.get("SMART_SEARCH_MAX", "10"))
-    pool = int(os.environ.get("SMART_SEARCH_POOL", "700"))
-    topical_k = int(os.environ.get("SMART_SEARCH_TOPICAL_K", "15"))
-    min_topical = float(os.environ.get("SMART_SEARCH_MIN_TOPICAL_SCORE", "0.12"))
-    floor = int(os.environ.get("SMART_SEARCH_MIN_CONFIDENCE", "30"))
-    featured_bonus = int(os.environ.get("SMART_SEARCH_FEATURED_BONUS", "10"))
-    state_penalty = int(os.environ.get("SMART_SEARCH_STATE_PENALTY", "10"))
-    targeted_bonus = int(os.environ.get("SMART_SEARCH_TARGETED_BONUS", "12"))
+    run = run_search(db, body.query, body.language)
+    logging.getLogger("smart_search").info("smart-search '%s': %s", body.query[:60], run.log_line())
+    if run.needs_details:
+        return []
+    final = run.final
 
-    profile = dict(extract_profile_from_query(body.query))
-    from app.services.intent import query_needs_details
-    if query_needs_details(db, body.query, body.language, profile):
-        return []     # nothing to search for (a name, a greeting): the UI asks for details instead
-    if re.search(r"disab|divyang|handicap|दिव्यांग|अपंग|विकलांग", body.query, re.I):
-        profile["is_disabled"] = True       # the extractor only knows disability from a percentage
-    prof = normalize_profile(profile)
-    facts = has_facts(prof)
-    eff_floor = floor if facts else 10      # no personal details given: don't over-filter by unknowns
-
-    name_rows = (db.query(Scheme.scheme_code, Scheme.name, Scheme.translations)
-                 .filter(Scheme.is_published.is_(True)).all())
-    pinned_codes = find_name_matches(name_rows, body.query, body.language)
-
-    raw = hybrid_search(db, query=body.query, language=body.language, limit=pool) or []
-    scores = [r.get("score") for r in raw if isinstance(r.get("score"), (int, float))]
-    score_ok = (not scores) or max(scores) >= min_topical
-
-    blank_ev = {"excluded": False, "violations": [], "core_unknown": [], "sec_unknown": [],
-                "core_sat": 0, "sec_sat": 0, "matched": [], "other": []}
-    entries = []
-    if pinned_codes:
-        found = {s.scheme_code: s for s in db.query(Scheme).filter(Scheme.scheme_code.in_(pinned_codes)).all()}
-        for code in pinned_codes:
-            s = found.get(code)
-            if not s:
-                continue
-            spec = (s.eligibility_rules or {}).get("match_spec")
-            ev = evaluate(spec, prof, scheme_state_scope(s)) if spec else dict(blank_ev)
-            entries.append({"key": 1000, "conf": 60 if ev["excluded"] else 90, "rank": -1,
-                            "s": s, "ev": ev, "pinned": True})
-
-    seen = set()
-    no_spec = no_basis = excluded = gated = event_hidden = 0
-    for rank, r in enumerate(raw):
-        s = r["scheme"]
-        if s.scheme_code in seen or s.scheme_code in pinned_codes:
-            continue
-        seen.add(s.scheme_code)
-        rules = s.eligibility_rules or {}
-        spec = rules.get("match_spec")
-        if not spec:
-            no_spec += 1
-            continue
-        if not has_basis(spec):
-            no_basis += 1
-            continue
-        if blocked_event(s.name, spec, body.query):
-            event_hidden += 1
-            continue
-        if blocked_enrolment(s.name, spec, s.eligibility_text, prof):
-            event_hidden += 1
-            continue
-        scope = scheme_state_scope(s)
-        ev = evaluate(spec, prof, scope)
-        if ev["excluded"]:
-            excluded += 1
-            continue
-        verified = ev["core_sat"] + sum(1 for m in ev["matched"] if m.startswith(("state (", "income")))
-        topical = rank < topical_k
-        if facts:
-            ok = (verified >= 1 or topical) and (not ev["core_unknown"] or ev["core_sat"] >= 1)
-        else:
-            ok = topical and score_ok
-        if not ok:
-            gated += 1
-            continue
-        conf = confidence(ev, 1 - rank / max(len(raw), 1))
-        targeted = sum(1 for m in ev["matched"]
-                       if not m.startswith(("gender (", "state (", "income")) and m not in ("age", "age group"))
-        key = conf + targeted_bonus * min(targeted, 2)    # schemes aimed at what the user said rank first
-        if key < eff_floor:
-            continue    # schemes aimed at what the user said rank first
-        if rules.get("featured"):
-            key += featured_bonus
-        if scope and not prof["state"]:
-            key -= state_penalty
-        entries.append({"key": key, "conf": conf, "rank": rank, "s": s, "ev": ev, "pinned": False})
-
-    if raw and no_spec == len(seen) and not entries:
-        raise HTTPException(status_code=503,
-                            detail="Scheme match data is not prepared yet (run scripts.extract_match_specs).")
-
-    entries.sort(key=lambda e: (-e["key"], e["rank"]))
-    final = entries[:top_n]
-    log.info("smart-search '%s': facts=%s pinned=%s profile=%s | %d excluded, %d life-event hidden, "
-             "%d gated out, %d returned",
-             body.query[:60], facts, pinned_codes,
-             {k: v for k, v in profile.items() if v not in (None, [], "")},
-             excluded, event_hidden, gated, len(final))
-
-    texts = []
+    # Result text is assembled from short phrases that are translated once and cached
+    frame_m, frame_u = "Matches your details:", "To confirm eligibility we need:"
+    frame_p = "This matches the scheme name you searched for."
+    frame_n = "Open the scheme to see its full eligibility."
+    uniq = [frame_m, frame_u, frame_p, frame_n]
+    comps = []
     for e in final:
-        ev = e["ev"]
-        if e["pinned"]:
-            note = ("Note: " + "; ".join(ev["violations"]) + ".") if ev["excluded"] else explain_en(ev)
-            texts.append("This matches the scheme name you searched for. " + note)
-        else:
-            texts.append(explain_en(ev))
+        m, u = explain_parts(e.ev)
+        extra = list(e.ev["violations"]) if (e.pinned and e.ev["excluded"]) else []
+        comps.append((m, u, extra))
+        uniq += m + u + extra + ([_versions_note(e.other_versions)] if e.other_versions else [])
+    uniq = list(dict.fromkeys(uniq))
+    names = {e.scheme.scheme_code: e.scheme.localized("name", body.language) for e in final}
     if body.language != "en":
-        texts = translate_texts(texts, body.language)
-        ensure_translated(db, [e["s"] for e in final], body.language)
+        tr = dict(zip(uniq, translate_texts(uniq, body.language)))
+        untranslated = [e.scheme.scheme_code for e in final
+                        if not (e.scheme.translations.get(body.language) or {}).get("name")]
+        if untranslated:      # the results are read-only copies; translations are stored on the real rows
+            rows = db.scalars(select(Scheme).where(Scheme.scheme_code.in_(untranslated))).all()
+            ensure_translated(db, rows, body.language)
+            names.update({s.scheme_code: s.localized("name", body.language) for s in rows})
+    else:
+        tr = {x: x for x in uniq}
 
     results = []
-    for e, text in zip(final, texts):
-        s, ev = e["s"], e["ev"]
-        missing = list(dict.fromkeys(ev["core_unknown"] + ev["sec_unknown"]))
+    for e, (m, u, extra) in zip(final, comps):
+        s, ev = e.scheme, e.ev
+        parts = []
+        if e.pinned:
+            parts.append(tr[frame_p])
+            if extra:
+                parts.append(" ".join(tr[x] + "." for x in extra))
+        if m:
+            parts.append(f"{tr[frame_m]} " + ", ".join(tr[x] for x in m) + ".")
+        if u:
+            parts.append(f"{tr[frame_u]} " + ", ".join(tr[x] for x in u) + ".")
+        text = " ".join(parts) or tr[frame_n]
         status = "check_eligibility" if ev["excluded"] else status_of(ev)
         reasons = [
             MatchReasonOut(factor="status", matched=status, weight=0),
-            MatchReasonOut(factor="llm_eligibility", matched=text, weight=e["conf"]),
+            MatchReasonOut(factor="llm_eligibility", matched=text, weight=e.conf),
         ]
-        if missing:
-            reasons.append(MatchReasonOut(factor="missing_information", matched=", ".join(missing), weight=0))
+        if u:
+            reasons.append(MatchReasonOut(factor="missing_information",
+                                          matched=", ".join(tr[x] for x in u), weight=0))
+        if e.tier:
+            reasons.append(MatchReasonOut(factor="tier", matched=TIER_NAMES[e.tier], weight=0))
+        if e.other_versions:
+            reasons.append(MatchReasonOut(factor="other_state_versions",
+                                          matched=tr[_versions_note(e.other_versions)], weight=0))
         results.append(SchemeMatch(
             scheme_id=s.scheme_code,
-            name=s.localized("name", body.language),
-            match_score=e["conf"],
+            name=names[s.scheme_code],
+            match_score=e.conf,
             reasons=reasons,
             warnings=[s.warning] if s.warning else [],
         ))
     return results
+
+
+@router.post("/refine", response_model=SchemeRefineOut)
+def refine_search(body: SchemeSearchIn, db: Session = Depends(get_db)):
+    """The missing facts that most of the query's current results depend on, so the UI can ask for them."""
+    from app.services.lazy_translate import translate_texts
+    from app.services.refine import missing_facts
+    from app.services.search_decision import run_search
+
+    run = run_search(db, body.query, body.language)
+    if run.needs_details:         # nothing to narrow yet; /understand has the message for this case
+        return SchemeRefineOut(mode="needs_details", total=0)
+    facts = missing_facts(run.final)
+    if not facts:
+        return SchemeRefineOut(mode=run.ctx.mode, total=len(run.final))
+    hint, *labels = translate_texts(["To narrow these results, tell us:", *(label for _, label, _ in facts)],
+                                    body.language)
+    return SchemeRefineOut(mode=run.ctx.mode, total=len(run.final), hint=hint, facts=[
+        MissingFact(key=key, label=label, schemes=n) for (key, _, n), label in zip(facts, labels)])

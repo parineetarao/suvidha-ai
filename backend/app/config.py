@@ -1,5 +1,4 @@
 from functools import lru_cache
-from logging import config
 from urllib.parse import quote_plus
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -46,6 +45,9 @@ class Settings(BaseSettings):
     smtp_username: str = ""
     smtp_password: str = ""
     email_from: str = "noreply@suvidhaai.local"
+
+    # faster-whisper model for speech-to-text (VOICE_MODEL_SIZE). See reports/voice_eval.md before changing.
+    voice_model_size: str = "large-v3-turbo"
 
     @property
     def database_url(self) -> str:

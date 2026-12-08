@@ -3,6 +3,7 @@
 import { AlertTriangle } from 'lucide-react'
 import type { DocLang, NameComparison, DocumentType } from '@/lib/document-readiness/types'
 import { DR, drt } from '@/lib/document-readiness/translations'
+import { documentLabel } from '@/lib/document-readiness/document-registry'
 
 interface NameConsistencyCardProps {
   lang: DocLang
@@ -41,7 +42,7 @@ export function NameConsistencyCard({ lang, profileName, comparisons, compact, o
             <ul className="space-y-1 mb-2">
               {comparisons.map((c) => (
                 <li key={c.documentType} className="text-[12px] text-[#78716C]">
-                  <span className="font-semibold text-[#1C1917]">{drt(DR.documentTypes[c.documentType], lang)}:</span> {c.extractedName}
+                  <span className="font-semibold text-[#1C1917]">{documentLabel(c.documentType, lang)}:</span> {c.extractedName}
                 </li>
               ))}
             </ul>
@@ -73,7 +74,7 @@ export function NameConsistencyCard({ lang, profileName, comparisons, compact, o
               const colors = labelColor(c.label)
               return (
                 <tr key={c.documentType} className="border-t border-[#F0EDE8]">
-                  <td className="px-3.5 py-2.5 text-[12px] font-semibold text-[#1C1917] whitespace-nowrap">{drt(DR.documentTypes[c.documentType], lang)}</td>
+                  <td className="px-3.5 py-2.5 text-[12px] font-semibold text-[#1C1917] whitespace-nowrap">{documentLabel(c.documentType, lang)}</td>
                   <td className="px-3.5 py-2.5 text-[12px] text-[#57534E]">{c.extractedName || '—'}</td>
                   <td className="px-3.5 py-2.5">
                     <span

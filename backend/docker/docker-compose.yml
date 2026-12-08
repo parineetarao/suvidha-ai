@@ -32,6 +32,8 @@ services:
       - ../alembic:/app/alembic
       - ../app:/app/app
       - ../templates:/app/templates
+      # Downloaded models (speech 1.6 GB, embeddings 0.5 GB): kept across rebuilds.
+      - model_cache:/home/appuser/.cache/huggingface
     env_file:
       - ../.env
     environment:
@@ -54,3 +56,4 @@ services:
       - postgres
 volumes:
   postgres_data:
+  model_cache:

@@ -1,25 +1,25 @@
-"""CLI to mint a long-lived dev access token for an existing citizen user.
+"""CLI to mint a long-lived access token for an existing citizen user, for
+testing the API by hand (curl, HTTPie, Postman) without going through the
+OTP login flow.
 
-TEMP scaffolding, same category as create_admin.py: Simple Mode has no
-real login/guest-session flow yet, so the frontend falls back to a
-hardcoded NEXT_PUBLIC_TEMP_JWT (see frontend/lib/api-client.ts) for every
-/voice/transcribe call. A token minted with the normal 15-min access TTL
-and then committed as a static .env.local value goes stale almost
-immediately — this is what caused the false "your session expired" toast
-during voice testing (the token really was expired, but the end user
-never had a session to begin with). This script re-mints that fallback
-token with a longer, explicit TTL so it survives more than one dev
-session. Delete this script once Simple Mode gets a real guest-session
-or the frontend gets real login wired in before every test run.
+The frontend does NOT use this: it logs in through /auth/verify-otp and
+renews its session from the refresh cookie (frontend/lib/api-client.ts).
+
+Usage (from backend/):
+    python -m scripts.mint_dev_token --user-id <uuid> [--ttl-days 7]
+    curl -H "Authorization: Bearer <token>" http://localhost:8000/api/v1/applications
+
+Dev only — never mint long-lived tokens against a production database.
 """
 import argparse
+
+# Must come before any model import (circular-import guard, see app/main.py).
+import app.db.base  # noqa: F401
 
 from app.config import settings
 from app.core.security import create_access_token
 from app.db.session import SessionLocal
 from app.models.user import User
-
-import app.db.base  # noqa: F401
 
 
 def mint(user_id: str, ttl_days: int) -> str:
@@ -27,7 +27,7 @@ def mint(user_id: str, ttl_days: int) -> str:
     try:
         user = db.get(User, user_id)
         if user is None:
-            raise SystemExit(f"No user with id {user_id} — check `mobile_number` in the users table.")
+            raise SystemExit(f"No user with id {user_id} — look it up in the users table.")
     finally:
         db.close()
 
@@ -36,14 +36,13 @@ def mint(user_id: str, ttl_days: int) -> str:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Mint a long-lived dev access token")
+    parser = argparse.ArgumentParser(description="Mint a long-lived dev access token for API testing")
     parser.add_argument("--user-id", required=True, help="Existing user's UUID (see users table)")
     parser.add_argument("--ttl-days", type=int, default=7, help="Token lifetime in days (default: 7)")
     args = parser.parse_args()
 
-    token = mint(args.user_id, args.ttl_days)
-    print(token)
-    print(f"\nPaste into frontend/.env.local as NEXT_PUBLIC_TEMP_JWT, then restart `next dev`.")
+    print(mint(args.user_id, args.ttl_days))
+    print('\nUse as a header: Authorization: Bearer <token above>')
 
 
 if __name__ == "__main__":

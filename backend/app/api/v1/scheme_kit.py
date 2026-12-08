@@ -7,38 +7,47 @@ Endpoints behind Full Mode's detail panel and the application-preparation flow.
 """
 import logging
 import re
-import uuid as uuidlib
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
-from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 import app.db.base  # noqa: F401  (import before the model; avoids the circular import)
 from app.db.session import get_db
-from app.models.scheme import SUPPORTED_LANGUAGES, Scheme
 from app.services.candidate_filter import scheme_state_scope
 from app.services.lazy_translate import ensure_translated, translate_texts
 from app.services.match_spec import CATEGORIES, evaluate, normalize_profile
+from app.services.scheme_lookup import base_language as _lang
+from app.services.scheme_lookup import find_published_scheme
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/schemes", tags=["scheme-kit"])
 
+# The first match wins. Same ids and patterns as LABEL_PATTERNS in
+# frontend/lib/document-readiness/document-registry.ts, where a test compares the two.
 _DOC_TYPES = [(t, re.compile(p, re.I)) for t, p in [
     ("bank_passbook", r"passbook|ifsc|cancel+ed cheque|bank\s*(?:account|statement|details|pass)"),
+    ("udyam_registration", r"udyam|udyog\s*aadhaar|msme\s*(?:registration|certificate)"),
     ("aadhaar", r"aadhaar|aadhar|\buid\b"),
     ("pan_card", r"\bpan\b"),
     ("income_certificate", r"income\s*(?:certificate|proof)|salary\s*(?:certificate|slip)"),
     ("caste_certificate", r"caste|scheduled\s*(?:caste|tribe)|\bsc\b|\bst\b|\bobc\b|tribe\s*certificate"),
     ("domicile_certificate", r"domicile|residen|nativity|native\s*certificate"),
+    ("job_card", r"job\s*card|nrega"),
+    ("eshram_card", r"e[\s-]?shram"),
     ("ration_card", r"ration|\bbpl\b|antyodaya"),
-    ("age_proof", r"age\s*proof|date\s*of\s*birth|birth\s*certificate|school\s*leaving"),
+    ("birth_certificate", r"birth\s*certificate"),
+    ("age_proof", r"age\s*proof|date\s*of\s*birth|school\s*leaving"),
     ("land_record", r"\bland\b|7/12|khasra|khatauni|patta|survey\s*number"),
     ("disability_certificate", r"disab|udid|divyang|handicap"),
     ("death_certificate", r"death\s*certificate|husband.*death"),
     ("marriage_certificate", r"marriage|wedding"),
-    ("education_certificate", r"marksheet|mark\s*sheet|result|degree|admission|bonafide|enrol|school|college|fee\s*receipt"),
+    ("marksheet", r"mark\s*-?\s*sheet|statement\s*of\s*marks"),
+    ("bonafide_letter", r"bona\s*-?\s*fide|admission\s*(?:letter|proof)"),
+    ("education_certificate", r"result|degree|admission|enrol|school|college|fee\s*receipt"),
     ("voter_id", r"voter"),
+    ("driving_licence", r"driving\s*licen[cs]e"),
+    ("passport", r"passport(?![\s-]*(?:size|photo))"),
     ("passport_photo", r"photo"),
     ("mobile_linked", r"mobile\s*number|phone\s*number"),
 ]]
@@ -70,21 +79,8 @@ def split_steps(text):
     return parts[:12]
 
 
-def _lang(v):
-    v = (v or "en").split("-")[0].split("_")[0].lower()
-    return v if v in SUPPORTED_LANGUAGES else "en"
-
-
 def _get_scheme(db, code):
-    base = db.query(Scheme).filter(Scheme.is_published.is_(True))
-    s = base.filter(Scheme.scheme_code == code).first()
-    if s is None:
-        s = base.filter(func.lower(Scheme.scheme_code) == code.lower()).first()
-    if s is None:
-        try:
-            s = base.filter(Scheme.id == uuidlib.UUID(code)).first()
-        except ValueError:
-            s = None
+    s = find_published_scheme(db, code)
     if s is None:
         raise HTTPException(status_code=404, detail="Scheme not found")
     return s
@@ -119,7 +115,7 @@ def _kit_english(s):
         add("land_ownership", "Land ownership", "select", "farmer",
             [{"value": "owner", "label": "Owner"}, {"value": "tenant", "label": "Tenant"},
              {"value": "sharecropper", "label": "Sharecropper"}])
-    if "student" in occ or "education_certificate" in types:
+    if "student" in occ or types & {"education_certificate", "marksheet", "bonafide_letter"}:
         add("institution_name", "School or college name", "text", "student")
         add("course_or_class", "Class or course", "text", "student")
         add("last_exam_percentage", "Marks in last exam (%)", "number", "student")
@@ -280,7 +276,8 @@ def readiness(code: str, body: ReadinessIn, db: Session = Depends(get_db)):
     spec = _spec(s)
     prof = normalize_profile(_matcher_profile(body.profile))
     ev = evaluate(spec, prof, scheme_state_scope(s)) if spec else dict(_BLANK_EV)
-    unknown = list(dict.fromkeys(ev["core_unknown"] + ev["sec_unknown"]))
+    unknown = [u for u in dict.fromkeys(ev["core_unknown"] + ev["sec_unknown"])
+               if u not in ev.get("group_labels", ())]      # no profile field for these; the declarations ask
 
     scores = {}
     for d in kit["documents"]:
@@ -337,11 +334,13 @@ class UnderstandIn(BaseModel):
 
 @router.post("/understand")
 def understand(body: UnderstandIn, db: Session = Depends(get_db)):
-    from app.services.intent import NEEDS_DETAILS_EN, query_needs_details
-    from app.services.query_understanding import extract_profile_from_query
+    from app.services.intent import NEEDS_DETAILS_EN
+    from app.services.scheme_catalog import published_schemes
+    from app.services.search_decision import understand_query
     lang = _lang(body.language)
-    p = extract_profile_from_query(body.query)
-    if query_needs_details(db, body.query, lang, p):
+    u = understand_query(published_schemes(db), body.query, lang)
+    p = u.profile
+    if u.needs_details:
         return {"intent": "needs_details",
                 "message": translate_texts([NEEDS_DETAILS_EN], lang)[0],
                 "profile": {}, "chips": []}
@@ -367,24 +366,4 @@ def understand(body: UnderstandIn, db: Session = Depends(get_db)):
         add("disability", f"{p['disability_percentage']}%", False)
     it = iter(translate_texts([v for _, v, tr in raw if tr], lang))
     chips = [{"key": k, "value": next(it) if tr else v} for k, v, tr in raw]
-    spec = _spec(s)
-    rules = {
-        "min_age": spec.get("age_min"), "max_age": spec.get("age_max"),
-        "states": spec.get("states") or [], "income_max": spec.get("income_max"),
-        "categories": spec.get("categories_any") or [], "occupations": spec.get("occupations_any") or [],
-        "gender": spec.get("gender"),
-        "disability": True if "disabled" in (spec.get("flags_all") or []) else None,
-    }
-    return {
-        "id": str(s.id), "scheme_code": s.scheme_code, "language": lang, "is_published": True,
-        "name": _pick(s, lang, "name"), "ministry": s.ministry, "category": s.category,
-        "description": _pick(s, lang, "description"), "benefits": _pick(s, lang, "benefits"),
-        "eligibility_text": _pick(s, lang, "eligibility_text"), "warning": _pick(s, lang, "warning"),
-        "eligibility_rules": rules, "last_verified_at": None,
-        "documents_required": list(s.documents_required or []),   # raw, as before (the readiness check maps these)
-        "documents_localized": docs, "steps": steps,
-        "faqs": [{"question": q, "answer": a} for q, a in zip(qs, ans)],
-        "rejection_risks": s.rejection_risks or [], "application_modes": s.application_modes or [],
-        "application_url": s.application_url, "source_url": s.source_url,
-        "available_languages": sorted((s.translations or {}).keys()),
-    }
+    return {"intent": "search", "message": None, "profile": p, "chips": chips}

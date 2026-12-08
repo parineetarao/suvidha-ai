@@ -42,13 +42,13 @@ def test_unknown_target_group_scores_low():
     for flag in ("widow", "disabled"):
         ev = evaluate(spec(flags_all=[flag]), PROF)
         assert not ev["excluded"] and ev["core_unknown"] and ev["core_sat"] == 0
-        assert confidence(ev, 0.4) < 40
+        assert confidence(ev) < 40
 
 
 def test_faculty_scheme_matches_but_needs_checking():
     ev = evaluate(spec(occupations_any=["teacher_faculty"], other_conditions=["NAAC accredited institution"]), PROF)
     assert not ev["excluded"] and ev["core_sat"] == 1
-    assert status_of(ev) == "check_eligibility" and confidence(ev, 0.5) >= 40
+    assert status_of(ev) == "check_eligibility" and confidence(ev) >= 40
 
 
 def test_verified_state_and_age_is_likely_match():
@@ -60,7 +60,7 @@ def test_girl_student_sees_caste_scheme_as_check():
     p = normalize_profile({"gender": "female", "is_student": True, "occupation": "student"})
     ev = evaluate(spec(gender="female", categories_any=["SC"], occupations_any=["student"]), p, {"Madhya Pradesh"})
     assert not ev["excluded"] and "caste category" in ev["core_unknown"] and ev["core_sat"] == 2
-    assert confidence(ev, 0.6) >= 40
+    assert confidence(ev) >= 40
 
 
 def test_transgender_user_matches_transgender_scheme():
@@ -96,7 +96,7 @@ def test_verified_extra_conditions_stay_below_certain():
     p = normalize_profile({"gender": "female", "is_widow": True, "state": "Maharashtra", "age": 65})
     ev = evaluate(spec(gender="female", flags_all=["widow"], age_min=60, other_conditions=["x"]), p, {"Maharashtra"})
     assert not ev["excluded"] and status_of(ev) == "check_eligibility"
-    assert 60 <= confidence(ev, 1.0) <= 92
+    assert 60 <= confidence(ev) <= 92
 
 
 def test_housewife_excluded_from_child_scheme():
@@ -150,3 +150,47 @@ def test_senior_life_stage_satisfies_senior_citizen_flag():
 def test_senior_stage_fits_pension_age_65_with_a_note():
     ev = evaluate(spec(age_min=65), normalize_profile({"life_stage": "senior"}))
     assert ev["core_sat"] == 1 and not ev["core_unknown"] and "minimum age 65" in ev["other"]
+
+from app.services.match_spec import audience_fit, explain_parts, has_facts
+
+
+def test_girl_is_not_excluded_from_child_scheme_but_age_is_asked():
+    p = normalize_profile({"gender": "female", "life_stage": "young"})
+    ev = evaluate(spec(gender="female", age_max=10), p)
+    assert not ev["excluded"] and ev["core_sat"] == 1 and ev["sec_unknown"] == ["age"]
+
+
+def test_girl_is_excluded_from_pension_age():
+    p = normalize_profile({"gender": "female", "life_stage": "young"})
+    assert evaluate(spec(age_min=60), p)["excluded"]
+
+
+def test_young_stage_makes_student_schemes_plausible():
+    p = normalize_profile({"gender": "female", "life_stage": "young"})
+    assert audience_fit(spec(occupations_any=["student"]), p).stage_fit
+    assert not audience_fit(spec(age_max=40), p).stage_fit
+    assert not audience_fit(spec(occupations_any=["student"]), normalize_profile({"life_stage": "adult"})).stage_fit
+
+
+def test_specific_student_profile_filters_by_level_and_field():
+    p = normalize_profile({"age": 20, "gender": "female", "occupation_group": "student", "field_of_study": "engineering"})
+    assert evaluate(spec(levels=["secondary"]), p)["excluded"]
+    assert evaluate(spec(levels=["postgraduate", "doctoral"]), p)["excluded"]
+    assert evaluate(spec(fields=["agriculture"]), p)["excluded"]
+    ev = evaluate(spec(levels=["undergraduate", "postgraduate"], fields=["engineering", "science"]), p)
+    assert not ev["excluded"] and ev["core_sat"] == 2
+
+
+def test_unknown_field_is_a_small_unknown_not_a_core_one():
+    ev = evaluate(spec(fields=["engineering"]), normalize_profile({"gender": "female"}))
+    assert not ev["excluded"] and ev["sec_unknown"] == ["field of study"] and not ev["core_unknown"]
+
+
+def test_field_alone_counts_as_a_fact():
+    assert has_facts(normalize_profile({"field_of_study": "law"}))
+
+
+def test_explain_parts_lists_matched_and_missing():
+    ev = evaluate(spec(gender="female", age_max=10), normalize_profile({"gender": "female", "life_stage": "young"}))
+    m, u = explain_parts(ev)
+    assert m == ["gender (female)"] and u == ["age"]

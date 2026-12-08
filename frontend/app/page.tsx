@@ -9,6 +9,7 @@ import { ChevronDown, Mic, Search, CheckCircle2, AlertCircle, FileText, MessageS
 import { useState } from 'react';
 import { S, g, gf, type Lang } from '@/lib/strings';
 import { searchSchemes } from '@/lib/api';
+import { PICKER_LANGUAGES, loadSavedLanguage, saveLanguage } from '@/lib/voice';
 
 // Canonical English search queries per quick-category chip (Section 2) and
 // per audience card (Section 8) — kept in English regardless of UI language
@@ -102,6 +103,11 @@ function SuvidhaWordmark({
 export default function SuvidhaAILanding() {
   const router = useRouter();
   const [lang, setLang] = useState<Lang>('en-IN');
+  // The language picked here is the language of Simple and Detailed mode too.
+  useEffect(() => {
+    const saved = loadSavedLanguage();
+    if (saved) setLang(saved);
+  }, []);
   const [searchInput, setSearchInput] = useState('');
   const [showHelpModal, setShowHelpModal] = useState(false);
   const searchBoxRef = useRef<HTMLTextAreaElement>(null);
@@ -169,19 +175,6 @@ export default function SuvidhaAILanding() {
     }
   }
 
-  const languages: { code: Lang; label: string }[] = [
-    { code: 'en-IN', label: 'English' },
-    { code: 'hi-IN', label: 'हिंदी' },
-    { code: 'mr-IN', label: 'मराठी' },
-    { code: 'ta-IN', label: 'தமிழ்' },
-    { code: 'te-IN', label: 'తెలుగు' },
-    { code: 'kn-IN', label: 'ಕನ್ನಡ' },
-    { code: 'ml-IN', label: 'മലയാളം' },
-    { code: 'bn-IN', label: 'বাংলা' },
-    { code: 'gu-IN', label: 'ગુજરાતી' },
-    { code: 'pa-IN', label: 'ਪੰਜਾਬੀ' },
-  ];
-
   return (
     <div className="w-full bg-white overflow-hidden">
       {/* SECTION 1: NAVIGATION BAR */}
@@ -229,10 +222,10 @@ export default function SuvidhaAILanding() {
         <div className="flex items-center gap-2 sm:gap-3 flex-shrink-0">
           <select
             value={lang}
-            onChange={(e) => setLang(e.target.value as Lang)}
+            onChange={(e) => { setLang(e.target.value as Lang); saveLanguage(e.target.value); }}
             className="bg-[#FAF7F2] border border-[#E7E0D8] rounded-[5px] px-2 sm:px-3 py-2 text-[12px] text-[#57534E] cursor-pointer"
           >
-            {languages.map((l) => (
+            {PICKER_LANGUAGES.map((l) => (
               <option key={l.code} value={l.code}>
                 {l.label}
               </option>

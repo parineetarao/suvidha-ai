@@ -22,9 +22,8 @@ import app.db.base  # noqa: F401,E402
 from app.db.session import SessionLocal  # noqa: E402
 from app.models.scheme import Scheme  # noqa: E402
 from app.services.llm_client import LLMError, chat_json, parse_json  # noqa: E402
-from app.services.match_spec import (  # noqa: E402
-    CATEGORIES, FLAGS, OCCUPATION_GROUPS, has_basis, normalize_spec,
-)
+from app.services.match_spec import TAG_KEYS, has_basis, normalize_spec  # noqa: E402
+from app.services.vocab import CATEGORIES, FLAGS, OCCUPATION_GROUPS  # noqa: E402
 
 logger = logging.getLogger(__name__)
 IGNORED_KEYS = {"match_spec", "needs_review", "_field_sources", "featured"}
@@ -113,7 +112,12 @@ def run(limit, batch, sleep, redo, redo_weak):
                     failed += 1
                     continue
                 rules = dict(s.eligibility_rules or {})
-                rules["match_spec"] = normalize_spec(raw)
+                old = rules.get("match_spec") or {}
+                new = normalize_spec(raw)
+                for k in (*TAG_KEYS, "tags_v"):
+                    if k in old:
+                        new[k] = old[k]
+                rules["match_spec"] = new
                 s.eligibility_rules = rules
                 done += 1
             db.commit()

@@ -22,5 +22,5 @@ for s in db.query(Scheme).filter(Scheme.scheme_code.in_(codes)).all():
         ev = evaluate(spec, prof, scheme_state_scope(s))
         print("excluded:", ev["excluded"], ev["violations"], "| core_sat:", ev["core_sat"],
               "sec_sat:", ev["sec_sat"], "| core_unknown:", ev["core_unknown"],
-              "sec_unknown:", ev["sec_unknown"], "| conf(rel=.8):", confidence(ev, 0.8))
+              "sec_unknown:", ev["sec_unknown"], "| conf:", confidence(ev))
 db.close()

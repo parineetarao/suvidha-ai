@@ -23,13 +23,13 @@ def translate_texts(texts, lang):
             "Use natural wording for native speakers. Output JSON only.\n" + __import__("json").dumps(payload, ensure_ascii=False)
         )
         try:
-            out = parse_json(chat_json(prompt, timeout=90))
+            out = parse_json(chat_json(prompt, timeout=90, deadline=30, interactive=True))
             for i, t in enumerate(todo):
                 v = out.get(str(i))
                 if isinstance(v, str) and v.strip():
                     _TEXT_CACHE[(lang, t)] = v.strip()
-        except (LLMError, ValueError):
-            logger.exception("sentence translation failed; falling back to English")
+        except (LLMError, ValueError) as exc:
+            logger.warning("sentence translation failed (%s); falling back to English", exc)
     return [_TEXT_CACHE.get((lang, t), t) for t in texts]
 
 
@@ -50,13 +50,16 @@ def ensure_translated(db, schemes, lang, fields=("name",), pause=0.0):
         payload = {s.scheme_code: m for s, m in todo}
         prompt = (
             f"Translate every string value of this JSON into {LANG_NAMES[lang]}. Keep all keys exactly as they are. "
-            "Use natural wording for native speakers; keep numbers, Rs/₹ amounts and official scheme names unchanged. "
+            "Use natural wording for native speakers; keep numbers and Rs/₹ amounts unchanged. "
+            f"Write scheme names in the {LANG_NAMES[lang]} script: translate their ordinary words and transliterate "
+            "proper names; a short abbreviation such as PM-KISAN may stay in Latin letters. "
             "Output JSON only.\n" + __import__("json").dumps(payload, ensure_ascii=False)
         )
         try:
-            out = parse_json(chat_json(prompt, timeout=90))
-        except (LLMError, ValueError):
-            logger.exception("scheme translation failed for %s", lang)
+            out = parse_json(chat_json(prompt, timeout=90) if pause else
+                             chat_json(prompt, timeout=90, deadline=30, interactive=True))
+        except (LLMError, ValueError) as exc:
+            logger.warning("scheme translation failed for %s: %s", lang, exc)
             continue
         for s, missing in todo:
             got = out.get(s.scheme_code)
