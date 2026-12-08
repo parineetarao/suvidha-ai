@@ -2489,7 +2489,7 @@ export default function SimpleModePage() {
     .then(async (data) => {
       if (run !== searchRunRef.current) return
       const results = data.results
-      const weak = nothingUnderstood(data.parsed_profile)
+      const weak = nothingUnderstood(data.parsed_profile) && results.length === 0
       awaitingDetailsRef.current = weak || data.missing_fields.length > 0
 
       // Nothing about the person was understood: no schemes are recommended.
