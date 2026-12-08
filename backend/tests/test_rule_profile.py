@@ -48,7 +48,7 @@ def test_lists_use_the_shared_vocabulary():
     for names, allowed in ((rule_words.CATEGORIES, CATEGORIES), (rule_words.RELIGIONS, RELIGIONS),
                            (rule_words.OCCUPATIONS, OCCUPATION_GROUPS), (rule_words.CONDITIONS, CONDITIONS),
                            (rule_words.GROUPS, SPECIAL_GROUPS), (rule_words.TOPICS, TOPICS),
-                           (rule_words.BARE_TOPICS, TOPICS), (rule_words.NEEDS, HOUSEHOLD_NEEDS)):
+                           (rule_words.BARE_TOPICS, TOPICS), (rule_words.ALONE_TOPICS, TOPICS), (rule_words.NEEDS, HOUSEHOLD_NEEDS)):
         assert set(names) <= set(allowed)
     assert {f for _, f, _ in rule_words.COURSES} <= {None, *FIELDS}
     assert {lv for _, _, lv in rule_words.COURSES} <= {None, *LEVELS}
@@ -112,6 +112,13 @@ def test_clear_words_overrule_the_llm():
     assert "SC" in merge({}, "SC student scholarship chahiye")["categories"]
 
 
+def test_exact_words_overrule_a_vaguer_llm():
+    vendor = {"occupation": "street vendor", "occupation_group": "unorganised_worker"}
+    assert merge(vendor, "I am a street vendor")["occupation_group"] == "self_employed"
+    assert merge({"occupation_group": "teacher_faculty"}, "I am a driver and I teach")["occupation_group"] == "teacher_faculty"
+    assert merge({"topics": ["loan", "education"]}, "I need an education loan")["topics"] == ["loan"]
+
+
 def test_a_man_is_not_inferred_from_his_work():
     assert merge({"gender": "male", "occupation": "driver"}, "I drive an auto in Chennai")["gender"] is None
     assert merge({"gender": "male"}, "he is 20 and drives an auto")["gender"] == "male"
@@ -155,7 +162,7 @@ def test_nothing_to_search_for(query):
 
 @pytest.mark.parametrize("query", [
     "pension", "पेंशन", "ஓய்வூதியம்", "పెన్షన్", "ghar", "house", "job", "naukri", "loan", "ਕਰਜ਼ਾ", "insurance", "વીમો", "scholarship", "cancer",
-    "widow", "farmer", "student", "SC", "girl", "disability", "marriage", "toilet", "ration", "age 65",
+    "widow", "farmer", "student", "SC", "girl", "disability", "marriage", "toilet", "ration", "age 65", "business", "व्यवसाय", "hostel",
     "hello I need a loan", "my name is Ravi and I am a farmer", "namaste, mujhe pension chahiye",
 ])
 def test_enough_to_search_for(query):

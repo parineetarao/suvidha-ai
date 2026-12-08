@@ -53,9 +53,9 @@ FEMALE, MALE, TRANSGENDER, YOUNG, CHILD, SENIOR, WIDOW, DISABLED, BPL, STUDENT, 
     INCOME, MONTHLY = map(_words, (
         W.FEMALE, W.MALE, W.TRANSGENDER, W.YOUNG, W.CHILD, W.SENIOR, W.WIDOW, W.DISABLED, W.BPL, W.STUDENT, W.PASSED, W.DOING,
         W.WANT, W.SPEAKER, W.DENIAL, W.INCOME, W.MONTHLY))
-CATEGORIES, RELIGIONS, CONDITIONS, TOPICS, BARE_TOPICS, NEEDS, STATES, GRADES_IN_WORDS, GROUPS = (
+CATEGORIES, RELIGIONS, CONDITIONS, TOPICS, BARE_TOPICS, ALONE_TOPICS, NEEDS, STATES, GRADES_IN_WORDS, GROUPS = (
     {k: _words(w) for k, w in lists.items()} for lists in (
-        W.CATEGORIES, W.RELIGIONS, W.CONDITIONS, W.TOPICS, W.BARE_TOPICS, W.NEEDS, W.STATES, W.GRADES_IN_WORDS, W.GROUPS))
+        W.CATEGORIES, W.RELIGIONS, W.CONDITIONS, W.TOPICS, W.BARE_TOPICS, W.ALONE_TOPICS, W.NEEDS, W.STATES, W.GRADES_IN_WORDS, W.GROUPS))
 OCCUPATIONS = {group: (label, _words(w)) for group, (label, w) in W.OCCUPATIONS.items()}
 COURSES = [(_words(w), field, level) for w, field, level in W.COURSES]
 
@@ -280,6 +280,7 @@ def _topics(text, query):
     asked = {t for t, w in TOPICS.items() if w.search(text)} | set(topics_in(query))
     if WANT.search(text) or len(text.split()) <= 2:
         asked |= {t for t, w in BARE_TOPICS.items() if w.search(text)}
+    asked |= {t for t, w in ALONE_TOPICS.items() if w.fullmatch(text)}
     if len(asked) > 1:
         asked.discard("education")                             # கல்வி உதவித்தொகை ("education aid") is a scholarship
     return sorted(asked)
@@ -393,8 +394,13 @@ def merge(profile, query):
     for key in _FILL + (() if relatives else _FILL_IF_ONE_PERSON):
         if p[key] in (None, []):
             p[key] = rules[key]
-    if not relatives and not p["occupation"] and not p["occupation_group"]:
-        p["occupation"], p["occupation_group"] = rules["occupation"], rules["occupation_group"]
+    if not relatives and rules["occupation_group"]:
+        if not p["occupation"] and not p["occupation_group"]:
+            p["occupation"], p["occupation_group"] = rules["occupation"], rules["occupation_group"]
+        elif p["occupation_group"] in ("unorganised_worker", "other"):
+            p["occupation_group"] = rules["occupation_group"]      # "street vendor" says more than the LLM's catch-all
     if not p["topics"] and not p["household_needs"]:
         p["topics"], p["household_needs"] = rules["topics"], rules["household_needs"]
+    elif "loan" in p["topics"] and "loan" in rules["topics"]:
+        p["topics"] = [t for t in p["topics"] if t != "education"]     # an education loan is a loan, not any school scheme
     return p

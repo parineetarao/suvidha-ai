@@ -206,6 +206,10 @@ BARE_TOPICS = {     # also ordinary words ("my house", "I have a job"): they cou
     "skill_training": "training, ट्रेनिंग, பயிற்சி, శిక్షణ, ತರಬೇತಿ, പരിശീലനം, প্রশিক্ষণ, તાલીમ, ਸਿਖਲਾਈ",
     "cash_assistance": "money, paisa, paise, पैसा, पैसे, பணம், డబ్బు, ಹಣ, പണം, টাকা, પૈસા, ਪੈਸੇ",
 }
+ALONE_TOPICS = {    # count only when they are the whole query; in a sentence they describe a plan or a place
+    "loan": "business, startup, vyapar, vyavsay, dhandha, व्यापार, व्यवसाय, धंदा, வணிகம், தொழில், వ్యాపారం, ವ್ಯಾಪಾರ, ബിസിനസ്, ব্যবসা, ધંધો, વ્યવસાય, ਕਾਰੋਬਾਰ",
+    "housing": "hostel, छात्रावास, हॉस्टल, वसतिगृह, விடுதி, హాస్టల్, ಹಾಸ್ಟೆಲ್, ഹോസ്റ്റൽ, হোস্টেল, ছাত্রাবাস, હોસ્ટેલ, છાત્રાલય, ਹੋਸਟਲ",
+}
 NEEDS = {
     "lpg": "lpg, gas connection, gas cylinder, gas stove, cooking gas, gas chulha, गैस, गॅस, எரிவாயு*, గ్యాస్, ಗ್ಯಾಸ್, ಅಡುಗೆ ಅನಿಲ, ഗ്യാസ്*, পাচক গ্যাস, গ্যাস, ગેસ, ਗੈਸ",
     "electricity": "കറന്റ് കണക്ഷൻ, കറണ്ട്*, electricity, electric bill, power bill, bijli, बिजली, वीज, वीजबिल, மின்சார*, విద్యుత్*, కరెంటు, ವಿದ್ಯುತ್*, ಕರೆಂಟ್, വൈദ്യുതി*, বিদ্যুৎ*, વીજળી*, ਬਿਜਲੀ",
