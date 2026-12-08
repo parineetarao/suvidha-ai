@@ -19,6 +19,11 @@ COPY pytest.ini .
 
 RUN useradd --create-home appuser
 USER appuser
+# The speech and embedding models are downloaded here on first start.
+# docker-compose.yml mounts a named volume on this path so the download
+# survives rebuilds; the directory must exist and belong to appuser in the
+# image, because a new volume takes its owner from it.
+RUN mkdir -p /home/appuser/.cache/huggingface
 
 EXPOSE 8000
 

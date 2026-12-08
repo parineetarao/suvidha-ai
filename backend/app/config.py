@@ -46,6 +46,9 @@ class Settings(BaseSettings):
     smtp_password: str = ""
     email_from: str = "noreply@suvidhaai.local"
 
+    # faster-whisper model for speech-to-text (VOICE_MODEL_SIZE). See reports/voice_eval.md before changing.
+    voice_model_size: str = "large-v3-turbo"
+
     @property
     def database_url(self) -> str:
         # Credentials are URL-encoded so passwords containing @, :, / or # don't break parsing.

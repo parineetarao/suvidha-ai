@@ -14,29 +14,11 @@ import { NameConsistencyCard } from '@/components/document-readiness/NameConsist
 import { ReadinessSummary } from '@/components/document-readiness/ReadinessSummary';
 import { hasDocumentToCheck } from '@/lib/document-readiness/requirements';
 import { computeReadinessScore } from '@/lib/document-readiness/readiness-score';
-import { transcribeAudio, type VoiceLanguage } from '@/lib/voice';
-import { ApiError } from '@/lib/api-client';
-import { useAuth } from '@/lib/auth-context';
-import { synthesizeSpeech } from '@/lib/tts';
+import { MAX_RECORDING_MS, MIN_TRANSCRIPT_CONFIDENCE, PICKER_LANGUAGES, loadSavedLanguage, saveLanguage, toVoiceLanguage, transcribeAudio } from '@/lib/voice';
+import { setSpeechMuted, speak, stopSpeaking } from '@/lib/speech-player';
+import { addFollowUp, canListenInBrowser, listenInBrowser, nothingUnderstood } from '@/lib/speech-input';
 import { searchSchemesFromVoiceText, type RealSchemeMatch, type ParsedVoiceProfile } from '@/lib/scheme-voice-search';
 import { getScheme as apiGetScheme } from '@/lib/api';
-
-const UI_LANG_TO_VOICE_LANG: Record<string, VoiceLanguage> = {
-  'en-IN': 'en',
-  'hi-IN': 'hi',
-  'mr-IN': 'mr',
-  'ta-IN': 'ta',
-  'te-IN': 'te',
-  'kn-IN': 'kn',
-  'ml-IN': 'ml',
-  'bn-IN': 'bn',
-  'gu-IN': 'gu',
-  'pa-IN': 'pa',
-};
-
-function toVoiceLanguage(uiLang: string): VoiceLanguage {
-  return UI_LANG_TO_VOICE_LANG[uiLang] ?? 'hi';
-}
 
 /** Document types for the ids in documentData. */
 const SIMPLE_DOC_TYPES: Record<string, DocumentType> = {
@@ -151,86 +133,7 @@ function getSchemeSteps(scheme: SchemeItem, lang: UiLang): string[] {
 
 const getTime = () => new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
 
-// Module-level (not React state) so speak() can stop whatever's currently
-// playing, and so queued lines survive across the many separate call sites
-// (greeting, search results, prep prompts, etc) that all just call speak().
-let currentTtsAudio: HTMLAudioElement | null = null;
-let currentUtterance: SpeechSynthesisUtterance | null = null;
-
-// Every call site below fires speak() on its own fixed setTimeout, sized for
-// how long the PREVIOUS UI step should visually linger — not for how long
-// the audio for that step actually takes to play. A short delay next to a
-// long line of speech (the greeting is the clearest case: msg1 is a full
-// sentence, msg2 was scheduled 2.8s later regardless) used to mean the next
-// speak() call would pause/replace whatever audio was still playing,
-// chopping it off mid-sentence. Routing every call through this queue
-// instead — each entry awaits the previous one's audio actually finishing —
-// decouples "when the message bubble appears" from "when it's safe to speak
-// the next line," without having to touch every call site's timing.
-let ttsQueue: Promise<void> = Promise.resolve();
-
-function speakWithBrowserTts(text: string, lang: string): Promise<void> {
-  if (typeof window === 'undefined' || !window.speechSynthesis) return Promise.resolve();
-  return new Promise((resolve) => {
-    const utterance = new SpeechSynthesisUtterance(text);
-    currentUtterance = utterance;
-    utterance.lang = lang;
-    utterance.rate = lang === 'en-IN' ? 0.95 : 0.82;
-    utterance.pitch = 1;
-    utterance.volume = 1;
-    utterance.onend = () => resolve();
-    utterance.onerror = () => resolve();
-    window.speechSynthesis.speak(utterance);
-  });
-}
-
-// Stops whatever's currently playing/queued — used for deliberate
-// interrupts (muting, language switch, starting a fresh conversation), as
-// opposed to the queue above which is for back-to-back lines that should
-// each be heard in full.
-function stopSpeaking() {
-  if (currentTtsAudio) {
-    currentTtsAudio.pause();
-    currentTtsAudio = null;
-  }
-  currentUtterance = null;
-  window.speechSynthesis?.cancel();
-  ttsQueue = Promise.resolve();
-}
-
-async function playOnce(text: string, lang: string): Promise<void> {
-  try {
-    const blob = await synthesizeSpeech(text, toVoiceLanguage(lang));
-    const url = URL.createObjectURL(blob);
-    await new Promise<void>((resolve) => {
-      const audio = new Audio(url);
-      currentTtsAudio = audio;
-      const cleanup = () => { URL.revokeObjectURL(url); resolve(); };
-      audio.addEventListener('ended', cleanup);
-      audio.addEventListener('error', cleanup);
-      audio.play().catch(cleanup);
-    });
-  } catch {
-    await speakWithBrowserTts(text, lang);
-  }
-}
-
-// Server-side TTS (gTTS) so every language actually produces audio,
-// regardless of which voices happen to be installed on the listener's OS —
-// window.speechSynthesis alone silently says nothing for languages with no
-// matching local voice (commonly everything except Hindi/English on
-// Windows). Falls back to the browser's own TTS if the server call fails
-// (offline, backend down) so speech doesn't go completely silent.
-//
-// Queued rather than interrupting: every caller just calls speak() on its
-// own timer, so this needs to guarantee each line plays to completion
-// before the next one starts, regardless of how those timers overlap.
-function speak(text: string, lang = 'hi-IN'): Promise<void> {
-  if (typeof window === 'undefined') return Promise.resolve();
-  const task = ttsQueue.then(() => playOnce(text, lang));
-  ttsQueue = task.catch(() => {});
-  return task;
-}
+// Speech goes through lib/speech-player.ts: lines are queued, and stopSpeaking() ends all of them.
 
 type UiLang = 'hi-IN' | 'mr-IN' | 'en-IN' | 'ta-IN' | 'te-IN' | 'kn-IN' | 'ml-IN' | 'bn-IN' | 'gu-IN' | 'pa-IN';
 
@@ -1142,6 +1045,42 @@ const STRICT_MATCH_VOCAB: Record<UiLang, {
     incomePerYear: (a) => `ਆਮਦਨ ₹${a}/ਸਾਲ`,
     missingPrompt: 'ਹੋਰ ਯੋਜਨਾਵਾਂ ਲੱਭਣ ਲਈ ਇਹ ਵੀ ਦੱਸੋ:',
     fields: { state: 'ਤੁਹਾਡਾ ਰਾਜ', occupation: 'ਤੁਹਾਡਾ ਕਿੱਤਾ', category: 'ਵਰਗ (SC/ST/OBC/ਜਨਰਲ) ਜਾਂ BPL', income: 'ਸਾਲਾਨਾ ਆਮਦਨ', age: 'ਉਮਰ', gender: 'ਲਿੰਗ', disability: 'ਕੀ ਤੁਸੀਂ ਅਪਾਹਜ ਹੋ' },
+  },
+};
+
+/** "To find more schemes, also tell me: …" — the same words on screen and aloud. */
+function missingDetailsPrompt(missingFields: string[], lang: UiLang): string {
+  const strict = STRICT_MATCH_VOCAB[lang];
+  return `${strict.missingPrompt} ${missingFields.map((f) => strict.fields[f] ?? f).join(', ')}`;
+}
+
+// Voice flow in Simple mode: the pause before a heard sentence is searched,
+// and the question asked when nothing about the person was understood.
+// Voice is offered in these four languages; the others use Hindi.
+const CONFIRM_SECONDS = 3;
+const MAX_QUERY_LENGTH = 1000; // POST /schemes/voice-search takes no more
+const DETAILS_TO_ASK = ['state', 'occupation', 'age', 'income', 'category'];
+type VoiceFlowStrings = { heard: (seconds: number) => string; searchNow: string; edit: string; askDetails: string };
+const VOICE_FLOW: Partial<Record<UiLang, VoiceFlowStrings>> & { 'hi-IN': VoiceFlowStrings } = {
+  'hi-IN': {
+    heard: (n) => `सुन लिया। ${n} सेकंड में खोज शुरू होगी…`,
+    searchNow: 'अभी खोजें', edit: 'बदलें',
+    askDetails: 'मैं आपके बारे में ठीक से समझ नहीं पाया। सही योजना खोजने के लिए कृपया यह बताइए:',
+  },
+  'mr-IN': {
+    heard: (n) => `ऐकले. ${n} सेकंदात शोध सुरू होईल…`,
+    searchNow: 'आता शोधा', edit: 'बदला',
+    askDetails: 'मला तुमच्याबद्दल नीट समजले नाही. योग्य योजना शोधण्यासाठी कृपया हे सांगा:',
+  },
+  'en-IN': {
+    heard: (n) => `Heard you. Searching in ${n}…`,
+    searchNow: 'Search now', edit: 'Edit',
+    askDetails: 'I could not understand enough about you. To find the right schemes, please tell me:',
+  },
+  'gu-IN': {
+    heard: (n) => `સાંભળ્યું. ${n} સેકન્ડમાં શોધ શરૂ થશે…`,
+    searchNow: 'હમણાં શોધો', edit: 'બદલો',
+    askDetails: 'મને તમારા વિશે બરાબર સમજાયું નહીં. યોગ્ય યોજના શોધવા માટે કૃપા કરી આ જણાવો:',
   },
 };
 
@@ -2342,7 +2281,6 @@ function Waveform({ isRecording, isTranscribing }: { isRecording: boolean; isTra
 
 export default function SimpleModePage() {
   const router = useRouter();
-  const { isAuthenticated, logout } = useAuth();
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
   const msgIdRef = useRef(0);
 
@@ -2357,6 +2295,16 @@ export default function SimpleModePage() {
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const audioChunksRef = useRef<Blob[]>([]);
   const mediaStreamRef = useRef<MediaStream | null>(null);
+  const browserListenerRef = useRef<{ stop(): void } | null>(null);
+  // Seconds left before a heard sentence is searched; null when nothing is waiting.
+  const [confirmLeft, setConfirmLeft] = useState<number | null>(null);
+  const inputRef = useRef<HTMLInputElement | null>(null);
+  const inputTextRef = useRef('');
+  // Everything the user has said in this search, and whether the bot's last
+  // answer asked for more details: the next message is then added to it.
+  const saidSoFarRef = useRef('');
+  const awaitingDetailsRef = useRef(false);
+  const searchRunRef = useRef(0); // raised by "New search": answers to older searches are dropped
 
   const [docCheckState, setDocCheckState] = useState<Record<string, DocCheckStatus>>({});
   const [docCheckCategory, setDocCheckCategory] = useState('');
@@ -2387,7 +2335,7 @@ export default function SimpleModePage() {
       const lang = selectedLangRef.current as UiLang;
       const g = greetings[lang] || greetings['hi-IN'];
       speak(g.msg1, lang);
-      setTimeout(() => speak(g.msg2, lang), 3000);
+      speak(g.msg2, lang);
     };
     window.addEventListener('click', handleFirstInteraction);
     window.addEventListener('touchstart', handleFirstInteraction);
@@ -2406,7 +2354,24 @@ export default function SimpleModePage() {
 
   useEffect(() => {
     autoSpeakRef.current = autoSpeak;
+    setSpeechMuted(!autoSpeak);
   }, [autoSpeak]);
+
+  // The language picked on the home page or in Detailed mode carries over.
+  useEffect(() => {
+    const saved = loadSavedLanguage();
+    if (saved && saved in uiStrings) {
+      setSelectedLang(saved);
+      selectedLangRef.current = saved;
+    }
+  }, []);
+
+  // Leaving the page: stop talking and let go of the microphone.
+  useEffect(() => () => {
+    stopSpeaking();
+    setSpeechMuted(false);
+    mediaStreamRef.current?.getTracks().forEach((track) => track.stop());
+  }, []);
 
   useEffect(() => {
     selectedLangRef.current = selectedLang;
@@ -2418,7 +2383,7 @@ export default function SimpleModePage() {
       const lang = selectedLangRef.current as UiLang;
       const g = greetings[lang] || greetings['hi-IN'];
       speak(g.msg1, lang);
-      setTimeout(() => speak(g.msg2, lang), 2800);
+      speak(g.msg2, lang);
     }
   }, []);
 
@@ -2438,12 +2403,7 @@ export default function SimpleModePage() {
     const newMsg = { ...partial, id: nextId() };
     setMessages(prev => [...prev, newMsg]);
     if (newMsg.type === 'bot' && newMsg.text) {
-      const textToSpeak = newMsg.text;
-      setTimeout(() => {
-        if (autoSpeakRef.current && selectedLangRef.current) {
-          speak(textToSpeak, selectedLangRef.current as UiLang);
-        }
-      }, 400);
+      speak(newMsg.text, selectedLangRef.current as UiLang);
     }
   }, []);
 
@@ -2512,15 +2472,42 @@ export default function SimpleModePage() {
   const handleSend = useCallback((text: string) => {
   const trimmed = text.trim()
   if (!trimmed) return
+  setConfirmLeft(null)
   setInputText('')
   addMsg({ type: 'user', text: trimmed, timestamp: getTime() })
   setIsTyping(true)
 
   const voiceLang = toVoiceLanguage(selectedLangRef.current)
 
-  searchSchemesFromVoiceText(trimmed, voiceLang, 10)
+  // A reply to the bot's request for details is searched together with what
+  // the user said before it. "New search" starts again from nothing.
+  const query = (awaitingDetailsRef.current ? addFollowUp(saidSoFarRef.current, trimmed) : trimmed).slice(-MAX_QUERY_LENGTH)
+  saidSoFarRef.current = query
+  const run = searchRunRef.current
+
+  searchSchemesFromVoiceText(query, voiceLang, 10)
     .then(async (data) => {
+      if (run !== searchRunRef.current) return
       const results = data.results
+      const weak = nothingUnderstood(data.parsed_profile)
+      awaitingDetailsRef.current = weak || data.missing_fields.length > 0
+
+      // Nothing about the person was understood: no schemes are recommended.
+      // The bot asks for the details instead, on screen and aloud (addMsg speaks).
+      if (weak) {
+        setTimeout(() => {
+          if (run !== searchRunRef.current) return
+          setIsTyping(false)
+          const lang = resolveUiLang(selectedLangRef.current)
+          const labels = STRICT_MATCH_VOCAB[lang].fields
+          const asked = data.missing_fields.filter((f) => f in labels).slice(0, 4)
+          const fields = (asked.length ? asked : DETAILS_TO_ASK).map((f) => labels[f])
+          const flow = VOICE_FLOW[lang] ?? VOICE_FLOW['hi-IN']
+          addMsg({ type: 'bot', text: `${flow.askDetails} ${fields.join(', ')}.`, timestamp: getTime() })
+          setConversationStage('results_shown') // shows "New search"
+        }, 1200)
+        return
+      }
 
       // The document checklist / CSC-visit script category comes from the
       // REAL top-matched scheme's own category field, not from re-guessing
@@ -2567,9 +2554,9 @@ export default function SimpleModePage() {
           'pa-IN': results.length ? `ਤੁਹਾਡੇ ਲਈ ${results.length} ਯੋਜਨਾਵਾਂ ਮਿਲੀਆਂ: ${names}` : 'ਮਾਫ਼ ਕਰਨਾ, ਤੁਹਾਡੀ ਜਾਣਕਾਰੀ ਲਈ ਕੋਈ ਯੋਜਨਾ ਨਹੀਂ ਮਿਲੀ।',
         };
         const summaryText = summaryTexts[lang] || summaryTexts['hi-IN'];
-        setTimeout(() => {
-          if (autoSpeakRef.current) speak(summaryText, lang);
-        }, 400);
+        speak(summaryText, lang);
+        // The request for missing details is under the cards; many users cannot read it.
+        if (data.missing_fields.length > 0) speak(missingDetailsPrompt(data.missing_fields, resolveUiLang(lang)), lang);
       }, 1800)
 
       if (results[0]) {
@@ -2586,9 +2573,7 @@ export default function SimpleModePage() {
         addMsg({ type: 'prepPrompt', category, timestamp: getTime() })
         setConversationStage('results_shown')
         setIsTyping(false)
-        setTimeout(() => {
-          if (autoSpeakRef.current) speak(resp.prepPromptText, lang);
-        }, 400);
+        speak(resp.prepPromptText, lang);
       }, 3400)
     })
     .catch(() => {
@@ -2610,97 +2595,92 @@ export default function SimpleModePage() {
     })
 }, [addMsg]);
 
-  const stopRecording = useCallback(() => {
-    mediaRecorderRef.current?.stop();
+  // A heard sentence waits in the text box for CONFIRM_SECONDS before it is
+  // searched, so the user can correct it. Typing, "Edit" or the mic stops the wait.
+  useEffect(() => {
+    inputTextRef.current = inputText;
+  }, [inputText]);
+
+  const confirmHeard = useCallback((text: string) => {
+    inputTextRef.current = text;
+    setInputText(text);
+    setConfirmLeft(CONFIRM_SECONDS);
   }, []);
 
-  const startRecording = useCallback(async () => {
-    setVoiceError(null);
+  useEffect(() => {
+    if (confirmLeft === null) return;
+    if (confirmLeft <= 0) {
+      handleSend(inputTextRef.current);
+      return;
+    }
+    const timer = setTimeout(() => setConfirmLeft((left) => (left === null ? null : left - 1)), 1000);
+    return () => clearTimeout(timer);
+  }, [confirmLeft, handleSend]);
+
+  const stopRecording = useCallback(() => {
+    browserListenerRef.current?.stop();
+    if (mediaRecorderRef.current?.state === 'recording') mediaRecorderRef.current.stop();
+  }, []);
+
+  // Shows a voice problem on screen and says it aloud: many users here cannot read it.
+  const reportVoiceError = useCallback((key: 'voiceEmptyError' | 'voiceTranscribeError' | 'voiceMicError', fallback: string) => {
+    const uiLang = resolveUiLang(selectedLangRef.current);
+    const strings: Partial<Record<typeof key, string>> = uiStrings[uiLang];
+    const message = strings[key] ?? fallback;
+    setVoiceError(message);
+    speak(message, uiLang);
+  }, []);
+
+  // Fallback input, for browsers without speech recognition: record, then
+  // let the server transcribe (about 10 seconds per sentence).
+  const startServerRecording = useCallback(async () => {
+    setSpeechMuted(true);
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      // TEMP DEBUG — remove after C1 verification.
-      console.log('[voice-debug] getUserMedia granted, tracks:', stream.getAudioTracks().map(t => ({ label: t.label, enabled: t.enabled, muted: t.muted, readyState: t.readyState })));
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+      });
       mediaStreamRef.current = stream;
       audioChunksRef.current = [];
 
       const recorder = new MediaRecorder(stream);
       mediaRecorderRef.current = recorder;
-      console.log('[voice-debug] MediaRecorder created, mimeType:', recorder.mimeType, 'state:', recorder.state);
+      const autoStop = setTimeout(() => {
+        if (recorder.state === 'recording') recorder.stop();
+      }, MAX_RECORDING_MS);
 
       recorder.ondataavailable = (e) => {
         if (e.data.size > 0) audioChunksRef.current.push(e.data);
       };
 
+      // Everything in here reads the language from selectedLangRef, never from
+      // render scope: this closure is created once and would otherwise keep
+      // the language that was selected when recording was first set up.
       recorder.onstop = async () => {
+        clearTimeout(autoStop);
         mediaStreamRef.current?.getTracks().forEach((track) => track.stop());
         mediaStreamRef.current = null;
         setIsRecording(false);
+        setSpeechMuted(!autoSpeakRef.current);
 
         const audioBlob = new Blob(audioChunksRef.current, { type: recorder.mimeType || 'audio/webm' });
         audioChunksRef.current = [];
-
-        // TEMP DEBUG — remove after C1 verification.
-        console.log('[voice-debug] recorded blob size (bytes):', audioBlob.size, 'mimeType:', recorder.mimeType, 'lang:', selectedLangRef.current);
-
         if (audioBlob.size === 0) {
-          const currentUi = uiStrings[resolveUiLang(selectedLangRef.current)];
-          setVoiceError(currentUi.voiceEmptyError ?? 'Could not understand the audio. Please try again.');
+          reportVoiceError('voiceEmptyError', 'Could not understand the audio. Please try again.');
           return;
         }
 
-        // Looked up fresh here (not the `ui` from render scope) because this
-        // whole recorder.onstop closure is created once inside startRecording
-        // and startRecording's own useCallback deps never change (see below)
-        // — so a closed-over `ui` would freeze at whatever language was
-        // selected on the very first render and never update again, which is
-        // exactly what was making every voice error toast show in Hindi
-        // regardless of the language actually selected.
         setIsTranscribing(true);
         try {
-          // TEMP DEBUG — remove after C1 verification.
-          console.log('[voice-debug] POSTing to /voice/transcribe — size:', audioBlob.size, 'lang param:', toVoiceLanguage(selectedLangRef.current));
           const result = await transcribeAudio(audioBlob, toVoiceLanguage(selectedLangRef.current));
-          console.log('[voice-debug] transcribe response:', JSON.stringify(result));
-          const currentUi = uiStrings[resolveUiLang(selectedLangRef.current)];
-          // Below ~0.35, the "small" CPU Whisper model has been observed to
-          // collapse into repeated-token garbage rather than a genuine
-          // low-confidence-but-plausible transcript (seen on Telugu/Kannada
-          // test audio: confidence 0.09-0.23 vs 0.6-0.83 for a correct
-          // transcription) — better to ask the user to retry than silently
-          // feed garbage into scheme matching.
-          if (result.text.trim() && result.confidence >= 0.35) {
-            handleSend(result.text);
+          // Silence comes back as empty text; a low score means noise, not
+          // words. Asking again is better than searching for nonsense.
+          if (result.text.trim() && result.confidence >= MIN_TRANSCRIPT_CONFIDENCE) {
+            confirmHeard(result.text.trim());
           } else {
-            setVoiceError(currentUi.voiceEmptyError ?? 'Could not understand the audio. Please try again.');
+            reportVoiceError('voiceEmptyError', 'Could not understand the audio. Please try again.');
           }
-        } catch (err) {
-          // TEMP DEBUG — remove after C1 verification.
-          console.log('[voice-debug] transcribe threw:', err instanceof ApiError ? `ApiError status=${err.status} detail=${JSON.stringify(err.detail)}` : String(err));
-          const currentUi = uiStrings[resolveUiLang(selectedLangRef.current)];
-          // A 401/403 here means the access token was rejected — but Simple
-          // Mode never requires login (see landing page "speak in your
-          // language" entry point), so almost every user hitting this path
-          // was never logged in at all. Telling a guest "your session
-          // expired, reload the page" is both false (they had no session)
-          // and destructive (reloading wipes the conversation and resets
-          // the language picker). Only show the real session-expired
-          // message — and only send them to actually re-authenticate,
-          // instead of a dead-end "reload" instruction — when they really
-          // were logged in (isAuthenticated true). Otherwise this is just a
-          // transient backend/auth-config hiccup from the app's own
-          // internals, not something the user did, so it gets the same
-          // generic retry message as any other transcription failure.
-          if (err instanceof ApiError && (err.status === 401 || err.status === 403)) {
-            if (isAuthenticated) {
-              setVoiceError(currentUi.voiceSessionExpiredError ?? 'Your session expired. Please log in again.');
-              logout();
-              setTimeout(() => router.push('/login'), 1200);
-            } else {
-              setVoiceError(currentUi.voiceTranscribeError ?? 'Could not transcribe audio. Please try again.');
-            }
-          } else {
-            setVoiceError(currentUi.voiceTranscribeError ?? 'Could not transcribe audio. Please try again.');
-          }
+        } catch {
+          reportVoiceError('voiceTranscribeError', 'Could not transcribe audio. Please try again.');
         } finally {
           setIsTranscribing(false);
         }
@@ -2708,16 +2688,54 @@ export default function SimpleModePage() {
 
       recorder.start();
       setIsRecording(true);
-    } catch (err) {
-      // TEMP DEBUG — remove after C1 verification.
-      console.log('[voice-debug] getUserMedia/recorder setup threw:', String(err));
-      const currentUi = uiStrings[resolveUiLang(selectedLangRef.current)];
-      setVoiceError(currentUi.voiceMicError ?? 'Microphone access denied. Please allow microphone access and try again.');
+    } catch {
+      setSpeechMuted(!autoSpeakRef.current);
+      reportVoiceError('voiceMicError', 'Microphone access denied. Please allow microphone access and try again.');
     }
-  }, [handleSend, isAuthenticated, logout, router]);
+  }, [confirmHeard, reportVoiceError]);
+
+  // Voice input. The browser's own speech recognition comes first: the words
+  // appear in the text box while the user is still speaking. It listens
+  // across short pauses and ends on a longer silence, a second tap on the
+  // mic, or after MAX_RECORDING_MS (see lib/speech-input.ts).
+  const startRecording = useCallback(() => {
+    setVoiceError(null);
+    setConfirmLeft(null); // speaking again replaces a sentence that was waiting
+    // Nothing may play while the microphone is open, or it records the app's
+    // own voice. A first tap on the mic also means the greeting is not needed.
+    hasSpokenGreetingRef.current = true;
+    setSpeechMuted(true);
+    if (!canListenInBrowser()) {
+      void startServerRecording();
+      return;
+    }
+    setIsRecording(true);
+    const finish = () => {
+      setIsRecording(false);
+      setSpeechMuted(!autoSpeakRef.current);
+    };
+    browserListenerRef.current = listenInBrowser(selectedLangRef.current, {
+      onPartial: (text) => setInputText(text),
+      onFinal: (text) => {
+        finish();
+        confirmHeard(text);
+      },
+      onError: (reason) => {
+        finish();
+        setInputText('');
+        if (reason === 'mic') reportVoiceError('voiceMicError', 'Microphone access denied. Please allow microphone access and try again.');
+        else reportVoiceError('voiceEmptyError', 'Could not understand the audio. Please try again.');
+      },
+      onUnavailable: () => {
+        setIsRecording(false);
+        void startServerRecording();
+      },
+    });
+  }, [confirmHeard, reportVoiceError, startServerRecording]);
 
   const ui = uiStrings[selectedLang as UiLang] || uiStrings['hi-IN'];
   const lang = resolveUiLang(selectedLang);
+  const voiceFlow = VOICE_FLOW[lang] ?? VOICE_FLOW['hi-IN'];
 
   const openWhatsAppWithSchemes = () => {
     const lines = latestRealResults.length > 0
@@ -2731,6 +2749,7 @@ export default function SimpleModePage() {
     stopSpeaking();
     setSelectedLang(newLang);
     selectedLangRef.current = newLang;
+    saveLanguage(newLang);
 
     // The greeting bubbles' TEXT updates on its own — they look themselves
     // up live from `selectedLang` at render time (see `bubbleText` above),
@@ -2753,7 +2772,7 @@ export default function SimpleModePage() {
       const newUiLang = resolveUiLang(newLang);
       const newGreeting = greetings[newUiLang];
       speak(newGreeting.msg1, newUiLang);
-      setTimeout(() => speak(newGreeting.msg2, newUiLang), 2800);
+      speak(newGreeting.msg2, newUiLang);
     }
   };
 
@@ -2916,16 +2935,9 @@ export default function SimpleModePage() {
             className="bg-[rgba(255,255,255,0.12)] border border-[rgba(255,255,255,0.2)] rounded-[5px] py-1 px-2 text-[11px] font-bold text-white cursor-pointer outline-none shrink-0 min-w-[92px]"
             style={{ fontFamily: 'var(--font-mukta)' }}
           >
-            <option className="text-[#1C1917]" value="hi-IN">हिंदी</option>
-            <option className="text-[#1C1917]" value="mr-IN">मराठी</option>
-            <option className="text-[#1C1917]" value="en-IN">English</option>
-            <option className="text-[#1C1917]" value="ta-IN">தமிழ்</option>
-            <option className="text-[#1C1917]" value="te-IN">తెలుగు</option>
-            <option className="text-[#1C1917]" value="kn-IN">ಕನ್ನಡ</option>
-            <option className="text-[#1C1917]" value="ml-IN">മലയാളം</option>
-            <option className="text-[#1C1917]" value="bn-IN">বাংলা</option>
-            <option className="text-[#1C1917]" value="gu-IN">ગુજરાતી</option>
-            <option className="text-[#1C1917]" value="pa-IN">ਪੰਜਾਬੀ</option>
+            {PICKER_LANGUAGES.map((l) => (
+              <option key={l.code} className="text-[#1C1917]" value={l.code}>{l.label}</option>
+            ))}
           </select>
           <button
             type="button"
@@ -3061,7 +3073,7 @@ export default function SimpleModePage() {
                   )}
                   {missingFields.length > 0 && (
                     <div className="mt-1 bg-[#F0F9FF] border border-[#BAE6FD] rounded-[10px] py-2 px-3 max-w-[320px] text-[11px] text-[#075985] leading-[1.45]">
-                      {strict.missingPrompt} {missingFields.map((f) => strict.fields[f] ?? f).join(', ')}
+                      {missingDetailsPrompt(missingFields, lang)}
                     </div>
                   )}
                 </div>
@@ -3349,6 +3361,11 @@ export default function SimpleModePage() {
                 className="text-[12px] font-semibold text-[#E8690B] bg-transparent border border-[#FED7AA] rounded-full py-1.5 px-[18px] cursor-pointer transition-all duration-150 hover:bg-[#FFF8F1]"
                 onClick={() => {
                   hasSpokenGreetingRef.current = false;
+                  saidSoFarRef.current = '';
+                  awaitingDetailsRef.current = false;
+                  searchRunRef.current += 1;
+                  setConfirmLeft(null);
+                  setIsTyping(false);
                   setMessages([]);
                   setConversationStage('greeting');
                   setExpandedCard(null);
@@ -3372,10 +3389,17 @@ export default function SimpleModePage() {
         <div className="shrink-0 bg-white border-t border-[#E7E0D8] flex flex-col" style={{ maxHeight: '28vh' }}>
           <div className="py-2.5 px-5 flex items-center gap-2.5">
             <input
-              className="flex-1 border-[1.5px] border-[#E7E0D8] rounded-[20px] py-[9px] px-4 text-[13px] text-[#1C1917] bg-[#FAF7F2] outline-none focus:border-[#E8690B] focus:bg-white"
+              ref={inputRef}
+              className={`flex-1 border-[1.5px] rounded-[20px] py-[9px] px-4 text-[13px] text-[#1C1917] outline-none focus:border-[#E8690B] focus:bg-white ${
+                confirmLeft !== null ? 'border-[#1A6B3C] bg-[#F0FDF4]' : 'border-[#E7E0D8] bg-[#FAF7F2]'
+              }`}
               placeholder={ui.typeHere}
               value={inputText}
-              onChange={(e) => setInputText(e.target.value)}
+              onFocus={() => setConfirmLeft(null)}
+              onChange={(e) => {
+                setConfirmLeft(null);
+                setInputText(e.target.value);
+              }}
               onKeyDown={(e) => {
                 if (e.key === 'Enter') {
                   handleSend(inputText);
@@ -3400,6 +3424,7 @@ export default function SimpleModePage() {
 
             <button
               disabled={isTranscribing}
+              aria-label={isRecording ? ui.recording : ui.speakBtn}
               className={`w-12 h-12 rounded-full border-none flex items-center justify-center disabled:cursor-wait ${
                 isTranscribing ? '' : 'animate-[micPulse_2.5s_ease-in-out_infinite]'
               } ${
@@ -3435,11 +3460,34 @@ export default function SimpleModePage() {
             <Waveform isRecording={isRecording} isTranscribing={isTranscribing} />
           </div>
 
-          <div className="text-center text-[11px] font-bold text-[#57534E] -mt-1">
-            {isRecording ? ui.recording : isTranscribing ? (ui.transcribing ?? 'Transcribing…') : ui.speakBtn}
-          </div>
+          {confirmLeft !== null ? (
+            <div role="status" className="flex items-center justify-center flex-wrap gap-2 px-4 -mt-1">
+              <span className="text-[12px] font-bold text-[#1A6B3C]">{voiceFlow.heard(confirmLeft)}</span>
+              <button
+                type="button"
+                className="bg-[#1A6B3C] text-white border-none rounded-full py-1 px-3.5 text-[12px] font-bold cursor-pointer"
+                onClick={() => handleSend(inputText)}
+              >
+                {voiceFlow.searchNow}
+              </button>
+              <button
+                type="button"
+                className="bg-white text-[#57534E] border-[1.5px] border-[#E7E0D8] rounded-full py-1 px-3.5 text-[12px] font-bold cursor-pointer"
+                onClick={() => {
+                  setConfirmLeft(null);
+                  inputRef.current?.focus();
+                }}
+              >
+                {voiceFlow.edit}
+              </button>
+            </div>
+          ) : (
+            <div className="text-center text-[11px] font-bold text-[#57534E] -mt-1">
+              {isRecording ? ui.recording : isTranscribing ? (ui.transcribing ?? 'Transcribing…') : ui.speakBtn}
+            </div>
+          )}
           {voiceError && (
-            <div className="text-center text-[10px] font-bold text-[#DC2626] px-4 -mt-0.5">{voiceError}</div>
+            <div role="alert" className="text-center text-[12px] font-bold text-[#DC2626] px-4">{voiceError}</div>
           )}
 
           <div className="grid grid-cols-3 gap-2 px-4 pt-2 pb-3">

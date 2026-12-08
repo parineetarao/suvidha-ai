@@ -13,7 +13,9 @@ import { computeReadinessScore } from '@/lib/document-readiness/readiness-score'
 import { loadStoredResults, saveStoredResult, clearStoredResults } from '@/lib/document-readiness/storage'
 import { saveDocumentCheck } from '@/lib/documents'
 import { getCurrentPosition, getNearbyCscs, type CSCOut } from '@/lib/csc'
-import { transcribeAudio } from '@/lib/voice'
+import { MAX_RECORDING_MS, MIN_TRANSCRIPT_CONFIDENCE, PICKER_LANGUAGES, loadSavedLanguage, saveLanguage, toPickerLanguage, transcribeAudio } from '@/lib/voice'
+import { speak, stopSpeaking } from '@/lib/speech-player'
+import { canListenInBrowser, listenInBrowser } from '@/lib/speech-input'
 import { DocumentReadinessCheck } from '@/components/document-readiness/DocumentReadinessCheck'
 import { NameConsistencyCard } from '@/components/document-readiness/NameConsistencyCard'
 import { ReadinessSummary } from '@/components/document-readiness/ReadinessSummary'
@@ -407,6 +409,47 @@ function getSchemeCategory(scheme: SchemeItem): string {
   return 'general'
 }
 
+// POST /voice/speak takes at most 2000 characters a request.
+const SPEECH_CHUNK_CHARS = 1800
+
+/** Joins lines into as few spoken pieces as the server's length limit allows. */
+function toSpeechChunks(lines: string[]): string[] {
+  const chunks: string[] = []
+  let current = ''
+  for (const raw of lines) {
+    // Arrows, ticks and bullets are for the eye only.
+    const line = raw.replace(/[→←✓✗⚠·•]/g, ' ').replace(/\s+/g, ' ').trim().replace(/[.।:]+$/, '')
+    if (!line) continue
+    for (let start = 0; start < line.length; start += SPEECH_CHUNK_CHARS) {
+      const piece = line.slice(start, start + SPEECH_CHUNK_CHARS)
+      if (current && current.length + piece.length + 2 > SPEECH_CHUNK_CHARS) {
+        chunks.push(current)
+        current = ''
+      }
+      current = current ? `${current}. ${piece}` : piece
+    }
+  }
+  if (current) chunks.push(current)
+  return chunks
+}
+
+function ListenIcon({ playing, color, size }: { playing: boolean; color: string; size: number }) {
+  if (playing) {
+    return (
+      <svg width={size} height={size} viewBox="0 0 24 24" fill={color} aria-hidden="true">
+        <rect x="5" y="5" width="14" height="14" rx="2" />
+      </svg>
+    )
+  }
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" fill={color} />
+      <path d="M15.5 8.5a5 5 0 010 7" />
+      <path d="M18.5 5.5a9 9 0 010 13" />
+    </svg>
+  )
+}
+
 function FullModePageContent() {
   const router = useRouter()
   const searchParams = useSearchParams()
@@ -444,13 +487,42 @@ function FullModePageContent() {
   const mediaRecorderRef = useRef<MediaRecorder | null>(null)
   const audioChunksRef = useRef<Blob[]>([])
   const mediaStreamRef = useRef<MediaStream | null>(null)
-  const { user, isAuthenticated, logout } = useAuth()
+  const browserListenerRef = useRef<{ stop(): void } | null>(null)
+  const { user, isAuthenticated } = useAuth()
   const [sortBy, setSortBy] = useState('match')
   // Widened from a 3-language ('hi-IN'|'mr-IN'|'en-IN') selector to the
   // full app-wide Lang (10 codes) so voice input — and the search/compare
   // API calls, which already went through toApiLanguage — can actually be
   // used in all 10.
   const [lang, setLang] = useState<Lang>('en-IN')
+
+  // Spoken output in Full mode is Listen buttons only: nothing plays by
+  // itself. listeningTo is the id of the button now playing. Pressing it
+  // again, or pressing another Listen button, stops the current audio.
+  const [listeningTo, setListeningTo] = useState<string | null>(null)
+  const listenRunRef = useRef(0)
+  const stopListening = useCallback(() => {
+    listenRunRef.current += 1
+    stopSpeaking()
+    setListeningTo(null)
+  }, [])
+  const toggleListen = (id: string, lines: string[]) => {
+    const wasPlaying = listeningTo === id
+    stopListening()
+    if (wasPlaying) return
+    const run = listenRunRef.current
+    setListeningTo(id)
+    const spoken = toSpeechChunks(lines).map((chunk) => speak(chunk, lang, { force: true }))
+    void Promise.all(spoken).then(() => {
+      if (listenRunRef.current === run) setListeningTo(null)
+    })
+  }
+  // Changing the language or leaving the page ends the audio.
+  useEffect(() => stopListening, [lang, stopListening])
+  // So does showing another scheme while the detail panel is being read.
+  useEffect(() => {
+    if (listeningTo?.startsWith('detail:') && listeningTo !== `detail:${selectedScheme.schemeId}`) stopListening()
+  }, [listeningTo, selectedScheme.schemeId, stopListening])
 
   // Profile state
   const [hasProfile, setHasProfile] = useState(false)
@@ -688,9 +760,15 @@ function FullModePageContent() {
 
   // URL params on mount — homepage deep-links in via ?q=, ?panel=, ?lang=
   useEffect(() => {
-    const langParam = searchParams.get('lang')
-    if (langParam && langParam in LANG_TO_API_LANGUAGE) {
-      setLang(langParam as Lang)
+    // A link to a language the pickers hide opens in Hindi.
+    const linked = toPickerLanguage(searchParams.get('lang'))
+    if (linked) {
+      setLang(linked)
+      saveLanguage(linked)
+    } else {
+      // No language in the link: keep the one picked on another page.
+      const saved = loadSavedLanguage()
+      if (saved) setLang(saved)
     }
     const panel = searchParams.get('panel')
     if (panel === 'prep') {
@@ -800,33 +878,33 @@ function FullModePageContent() {
     window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank')
   }
 
-  // Real backend voice input — same pattern as Simple Mode's
-  // startRecording/stopRecording (app/simple/page.tsx): MediaRecorder
-  // captures a webm/opus blob, POSTs it to /voice/transcribe (faster-whisper,
-  // via lib/voice.ts's transcribeAudio — the same client binding Simple Mode
-  // uses), and the transcript drives the search the same way typed text
-  // does. Deliberately NOT browser SpeechRecognition — that only reliably
-  // covers a handful of the 10 supported languages and never touches the
-  // real multilingual backend at all.
   const stopRecording = () => {
-    mediaRecorderRef.current?.stop()
+    browserListenerRef.current?.stop()
+    if (mediaRecorderRef.current?.state === 'recording') mediaRecorderRef.current.stop()
   }
 
-  const startRecording = async () => {
-    setVoiceError(null)
+  // Fallback input, for browsers without speech recognition: record, then
+  // let the server transcribe (about 10 seconds per sentence).
+  const startServerRecording = async () => {
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+      })
       mediaStreamRef.current = stream
       audioChunksRef.current = []
 
       const recorder = new MediaRecorder(stream)
       mediaRecorderRef.current = recorder
+      const autoStop = setTimeout(() => {
+        if (recorder.state === 'recording') recorder.stop()
+      }, MAX_RECORDING_MS)
 
       recorder.ondataavailable = (e) => {
         if (e.data.size > 0) audioChunksRef.current.push(e.data)
       }
 
       recorder.onstop = async () => {
+        clearTimeout(autoStop)
         mediaStreamRef.current?.getTracks().forEach((track) => track.stop())
         mediaStreamRef.current = null
         setIsRecording(false)
@@ -842,33 +920,16 @@ function FullModePageContent() {
         setIsTranscribing(true)
         try {
           const result = await transcribeAudio(audioBlob, toApiLanguage(lang))
-          // Same confidence floor as Simple Mode: below ~0.35 the "small"
-          // CPU Whisper model tends to produce repeated-token garbage
-          // rather than a genuine low-confidence transcript — better to
-          // ask the user to retry than run a nonsense query.
-          if (result.text.trim() && result.confidence >= 0.35) {
+          // Silence comes back as empty text; a low score means noise, not
+          // words. Asking again is better than running a nonsense query.
+          if (result.text.trim() && result.confidence >= MIN_TRANSCRIPT_CONFIDENCE) {
             setSearchQuery(result.text)
             runSearch(result.text)
           } else {
             setVoiceError(g(S.full.voiceEmptyError, lang))
           }
-        } catch (err) {
-          // A 401/403 here means the access token was rejected. Full Mode
-          // (like Simple Mode) doesn't require login to use voice search,
-          // so most of the time this is a stale dev/fallback token, not an
-          // actual session — only claim a real session expired, and send
-          // the user to re-login, when they were genuinely logged in.
-          if (err instanceof ApiError && (err.status === 401 || err.status === 403)) {
-            if (isAuthenticated) {
-              setVoiceError(g(S.full.voiceSessionExpiredError, lang))
-              logout()
-              setTimeout(() => router.push('/login'), 1200)
-            } else {
-              setVoiceError(g(S.full.voiceTranscribeError, lang))
-            }
-          } else {
-            setVoiceError(g(S.full.voiceTranscribeError, lang))
-          }
+        } catch {
+          setVoiceError(g(S.full.voiceTranscribeError, lang))
         } finally {
           setIsTranscribing(false)
         }
@@ -879,6 +940,34 @@ function FullModePageContent() {
     } catch {
       setVoiceError(g(S.full.voiceMicError, lang))
     }
+  }
+
+  // Voice input. The browser's own speech recognition comes first: the words
+  // appear in the search box while the user is still speaking.
+  const startRecording = () => {
+    stopListening() // the microphone must not hear the app's own voice
+    setVoiceError(null)
+    if (!canListenInBrowser()) {
+      void startServerRecording()
+      return
+    }
+    setIsRecording(true)
+    browserListenerRef.current = listenInBrowser(lang, {
+      onPartial: (text) => setSearchQuery(text),
+      onFinal: (text) => {
+        setIsRecording(false)
+        setSearchQuery(text)
+        runSearch(text)
+      },
+      onError: (reason) => {
+        setIsRecording(false)
+        setVoiceError(g(reason === 'mic' ? S.full.voiceMicError : S.full.voiceEmptyError, lang))
+      },
+      onUnavailable: () => {
+        setIsRecording(false)
+        void startServerRecording()
+      },
+    })
   }
 
   const startVoice = () => {
@@ -985,6 +1074,19 @@ Yours faithfully,
 ${profileData.fullName}
 Date: ${new Date().toLocaleDateString('en-IN')}
 Place: ${profileData.state}`
+
+  // What the detail panel's Listen button reads: the panel from top to
+  // bottom, each section under its own heading.
+  const detailRisks = getSchemeRejectionRisks(selectedScheme, lang)
+  const detailSteps = getSchemeStepTexts(selectedScheme, lang)
+  const detailSpeechLines: string[] = [
+    schemeName,
+    `${selectedScheme.eligibility === 'eligible' ? g(S.full.highMatch, lang) : g(S.full.partialMatch, lang)}, ${gf(S.full.matchPercent, lang, selectedScheme.matchScore)}`,
+    selectedScheme.amount ? `${g(S.full.cmpBenefit, lang)}: ${selectedScheme.amount}` : '',
+    ...(detailRisks.length > 0 ? [g(S.full.rejectionRisks, lang), ...detailRisks.map((r) => `${r.risk}. ${g(S.full.fixArrow, lang).replace('→', '').trim()}: ${r.fix}`)] : []),
+    ...(detailSteps.length > 0 ? [g(S.full.howToApply, lang), ...detailSteps.map((step, i) => `${i + 1}: ${step}`)] : []),
+    ...(schemeDocs.length > 0 ? [g(S.full.docsRequired, lang), ...schemeDocs] : []),
+  ]
 
   const panelTitles: Record<ActivePanel, string> = {
     schemes: g(S.full.panelTitles.schemes, lang),
@@ -1159,19 +1261,12 @@ Place: ${profileData.state}`
           <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: '8px' }}>
             <select
               value={lang}
-              onChange={(e) => setLang(e.target.value as Lang)}
+              onChange={(e) => { setLang(e.target.value as Lang); saveLanguage(e.target.value) }}
               style={{ fontSize: '10px', fontWeight: 700, border: '1px solid #E7E0D8', borderRadius: '5px', padding: '4px 8px', background: 'white', cursor: 'pointer', outline: 'none', color: '#1C1917' }}
             >
-              <option value="hi-IN">हिंदी</option>
-              <option value="mr-IN">मराठी</option>
-              <option value="en-IN">English</option>
-              <option value="ta-IN">தமிழ்</option>
-              <option value="te-IN">తెలుగు</option>
-              <option value="kn-IN">ಕನ್ನಡ</option>
-              <option value="ml-IN">മലയാളം</option>
-              <option value="bn-IN">বাংলা</option>
-              <option value="gu-IN">ગુજરાતી</option>
-              <option value="pa-IN">ਪੰਜਾਬੀ</option>
+              {PICKER_LANGUAGES.map((l) => (
+                <option key={l.code} value={l.code}>{l.label}</option>
+              ))}
             </select>
           </div>
         </div>
@@ -1235,8 +1330,24 @@ Place: ${profileData.state}`
                     </div>
                   )}
                   {voiceError && (
-                    <div style={{ fontSize: '10px', fontWeight: 700, color: '#DC2626', marginTop: '6px' }}>
-                      {voiceError}
+                    <div role="alert" style={{ fontSize: '10px', fontWeight: 700, color: '#DC2626', marginTop: '6px', display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                      <span>{voiceError}</span>
+                      <button
+                        type="button"
+                        aria-label={listeningTo === 'voice-error' ? g(S.full.stopAudioAria, lang) : g(S.full.listenErrorAria, lang)}
+                        aria-pressed={listeningTo === 'voice-error'}
+                        style={{
+                          display: 'inline-flex', alignItems: 'center', gap: '4px', flexShrink: 0,
+                          background: listeningTo === 'voice-error' ? '#DC2626' : 'white',
+                          color: listeningTo === 'voice-error' ? 'white' : '#DC2626',
+                          border: '1px solid #FECACA', borderRadius: '99px', padding: '2px 8px',
+                          fontSize: '10px', fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit'
+                        }}
+                        onClick={() => toggleListen('voice-error', [voiceError])}
+                      >
+                        <ListenIcon playing={listeningTo === 'voice-error'} color={listeningTo === 'voice-error' ? 'white' : '#DC2626'} size={10} />
+                        {listeningTo === 'voice-error' ? g(S.full.stopAudio, lang) : g(S.full.listen, lang)}
+                      </button>
                     </div>
                   )}
                   {hasSearched && (
@@ -1389,6 +1500,28 @@ Place: ${profileData.state}`
                             >
                               {compareIds.includes(scheme.schemeId) ? '✓C' : '+C'}
                             </button>
+                            <button
+                              type="button"
+                              aria-label={`${listeningTo === `result:${scheme.schemeId}` ? g(S.full.stopAudio, lang) : g(S.full.listen, lang)}: ${getSchemeName(scheme, lang)}`}
+                              aria-pressed={listeningTo === `result:${scheme.schemeId}`}
+                              title={listeningTo === `result:${scheme.schemeId}` ? g(S.full.stopAudio, lang) : g(S.full.listen, lang)}
+                              style={{
+                                width: '22px', height: '22px', borderRadius: '50%', padding: 0,
+                                border: '1px solid', borderColor: listeningTo === `result:${scheme.schemeId}` ? '#1A6B3C' : '#E7E0D8',
+                                background: listeningTo === `result:${scheme.schemeId}` ? '#1A6B3C' : 'white',
+                                display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer'
+                              }}
+                              onClick={(e) => {
+                                e.stopPropagation()
+                                toggleListen(`result:${scheme.schemeId}`, [
+                                  getSchemeName(scheme, lang),
+                                  `${scheme.matchLabel === 'High Match' ? g(S.full.highMatch, lang) : g(S.full.partialMatch, lang)}, ${gf(S.full.matchPercent, lang, scheme.matchScore)}`,
+                                  getSchemeWarning(scheme, lang) ?? '',
+                                ])
+                              }}
+                            >
+                              <ListenIcon playing={listeningTo === `result:${scheme.schemeId}`} color={listeningTo === `result:${scheme.schemeId}` ? 'white' : '#1A6B3C'} size={11} />
+                            </button>
                           </div>
                         </div>
                       </div>
@@ -1442,8 +1575,28 @@ Place: ${profileData.state}`
                       </div>
                     </div>
                   </div>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '6px' }}>
                   <div style={{ display: 'inline-flex', alignItems: 'center', gap: '3px', borderRadius: '99px', padding: '2px 7px', fontSize: '9px', fontWeight: 700, background: selectedScheme.eligibility === 'eligible' ? '#F0FDF4' : '#FFFBEB', color: selectedScheme.eligibility === 'eligible' ? '#15803D' : '#D97706' }}>
                     {selectedScheme.eligibility === 'eligible' ? `${g(S.full.highMatch, lang)} — ` : `${g(S.full.partialMatch, lang)} — `}{gf(S.full.matchPercent, lang, selectedScheme.matchScore)}
+                  </div>
+                  {selectedScheme.schemeId && (
+                    <button
+                      type="button"
+                      aria-label={listeningTo === `detail:${selectedScheme.schemeId}` ? g(S.full.stopAudioAria, lang) : g(S.full.listenDetailsAria, lang)}
+                      aria-pressed={listeningTo === `detail:${selectedScheme.schemeId}`}
+                      style={{
+                        display: 'inline-flex', alignItems: 'center', gap: '4px', flexShrink: 0,
+                        background: listeningTo === `detail:${selectedScheme.schemeId}` ? 'white' : 'rgba(255,255,255,0.18)',
+                        color: listeningTo === `detail:${selectedScheme.schemeId}` ? '#1C1917' : 'white',
+                        border: '1px solid rgba(255,255,255,0.5)', borderRadius: '99px', padding: '2px 8px',
+                        fontSize: '9px', fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit'
+                      }}
+                      onClick={() => toggleListen(`detail:${selectedScheme.schemeId}`, detailSpeechLines)}
+                    >
+                      <ListenIcon playing={listeningTo === `detail:${selectedScheme.schemeId}`} color={listeningTo === `detail:${selectedScheme.schemeId}` ? '#1C1917' : 'white'} size={10} />
+                      {listeningTo === `detail:${selectedScheme.schemeId}` ? g(S.full.stopAudio, lang) : g(S.full.listen, lang)}
+                    </button>
+                  )}
                   </div>
                   <div style={{ display: 'flex', background: 'rgba(0,0,0,0.18)', borderRadius: '5px', overflow: 'hidden', marginTop: '6px' }}>
                     <div style={{ flex: 1, padding: '5px 7px', borderRight: '1px solid rgba(255,255,255,0.1)' }}>

@@ -7,18 +7,20 @@
  * audio at all (no matching voice, no error, nothing to debug client-side).
  * Generating the audio server-side means every listener hears the same real
  * audio regardless of what's installed on their machine.
+ *
+ * Pages do not call this directly: use speak() in lib/speech-player.ts.
  */
 
 import { apiFetch } from "@/lib/api-client"
 import type { VoiceLanguage } from "@/lib/voice"
 
-// /voice/speak requires a logged-in user; apiFetch attaches the session
-// token (refreshing it if needed) and throws ApiError on failure.
-export async function synthesizeSpeech(text: string, lang: VoiceLanguage): Promise<Blob> {
+// /voice/speak is public (no login needed), rate-limited per IP.
+export async function synthesizeSpeech(text: string, lang: VoiceLanguage, signal?: AbortSignal): Promise<Blob> {
   const res = await apiFetch("/voice/speak", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ text, lang }),
+    signal,
   })
   return res.blob()
 }

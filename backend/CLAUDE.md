@@ -34,9 +34,10 @@ verification), CSC locator, and all infrastructure.
 - `models/application.py`, `models/document.py`, `models/csc.py` — live
 - `services/application_service.py` — state machine, full audit history
 - `services/letter_service.py` — Jinja letter generation
-- `services/voice_service.py` — faster-whisper (small, CPU/int8),
-  singleton load-once at startup, temp audio deleted in `finally`, never
-  persisted
+- `services/voice_service.py` — faster-whisper (`VOICE_MODEL_SIZE`,
+  default large-v3-turbo, CPU/int8), singleton load-once at startup,
+  audio decoded in memory, never persisted. Measurements and the reason
+  for the model: `reports/voice_eval.md`
 - `services/csc_service.py` — haversine nearest-neighbor
 - `api/v1/applications.py` — 6 routes, ownership-scoped via
   `_get_owned_application`
@@ -163,7 +164,8 @@ POST   /api/v1/applications/{id}/generate-letter  (auth)                   → l
 DELETE /api/v1/applications/{id}                  (auth)                   → 204
 
 POST   /api/v1/documents/verify   (auth) {doc_type, checks, masked_id}     → VerificationResult
-POST   /api/v1/voice/transcribe   (auth) multipart<audio> {lang}           → {text, language, duration, confidence}
+POST   /api/v1/voice/transcribe   (no auth, per-IP rate limit) multipart<audio> {lang} → {text, language, duration, confidence}
+POST   /api/v1/voice/speak        (no auth, per-IP rate limit) {text, lang} → audio/mpeg
 GET    /api/v1/csc/nearby         ?lat&lng&radius_km (no auth)             → List<CSC>
 GET    /api/v1/health                                                     → {status, db, redis, model_loaded, embedding_model_loaded}
 ```
@@ -201,7 +203,10 @@ a real bug, found and fixed tonight: double-transition raised
   point to `models/document.py`.
 - State machine: six states, explicit validation, full audit history.
 - Voice: self-hosted faster-whisper, multilingual, loaded once at
-  startup, CPU-only via `small` model + int8.
+  startup, CPU-only via int8 (model: `VOICE_MODEL_SIZE`, see
+  `reports/voice_eval.md`). In Chrome/Edge the pages use the browser's own
+  speech recognition first (live words, fast); the server model is the
+  fallback and the only path when `NEXT_PUBLIC_VOICE_INPUT=server`.
 - CSC: haversine distance calculation, no external geo API dependency.
 - Migrations: Alembic auto-generates from model diffs; branching heads
   from independent team members reconciled via `alembic merge` — real

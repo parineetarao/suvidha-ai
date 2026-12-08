@@ -1,0 +1,131 @@
+/**
+ * One place that speaks text aloud, for every page.
+ *
+ * Audio comes from the server (POST /voice/speak) so that every language is
+ * heard whatever voices the listener's device has; the browser's own voice is
+ * the fallback when the server cannot be reached.
+ *
+ * Lines are queued and each plays to its end. The audio for a queued line is
+ * fetched as soon as it is queued, so speech keeps up with the screen.
+ * stopSpeaking() ends everything at once: the line playing, the lines
+ * waiting, the downloads in flight and the lines scheduled for later.
+ */
+
+import { synthesizeSpeech } from '@/lib/tts'
+import { toVoiceLanguage } from '@/lib/voice'
+
+let generation = 0 // raised by stopSpeaking(); work started under an older number is dropped
+let muted = false
+let queue: Promise<void> = Promise.resolve()
+let endCurrent: (() => void) | null = null
+const downloads = new Set<AbortController>()
+const timers = new Set<ReturnType<typeof setTimeout>>()
+
+// Greetings and prompts repeat: keep the last few clips.
+const CLIP_LIMIT = 40
+const clips = new Map<string, Promise<Blob>>()
+
+function fetchClip(text: string, lang: string): Promise<Blob> {
+  const key = `${lang}|${text}`
+  const cached = clips.get(key)
+  if (cached) return cached
+  const controller = new AbortController()
+  downloads.add(controller)
+  const clip = synthesizeSpeech(text, toVoiceLanguage(lang), controller.signal).finally(() => downloads.delete(controller))
+  clips.set(key, clip)
+  clip.catch(() => clips.delete(key)) // a failed download is tried again next time
+  if (clips.size > CLIP_LIMIT) clips.delete(clips.keys().next().value as string)
+  return clip
+}
+
+function playBlob(blob: Blob): Promise<void> {
+  return new Promise((resolve) => {
+    const url = URL.createObjectURL(blob)
+    const audio = new Audio(url)
+    const done = () => {
+      if (endCurrent === done) endCurrent = null
+      audio.pause()
+      URL.revokeObjectURL(url)
+      resolve()
+    }
+    endCurrent = done
+    audio.addEventListener('ended', done)
+    audio.addEventListener('error', done)
+    audio.play().catch(done)
+  })
+}
+
+function playWithBrowserVoice(text: string, lang: string): Promise<void> {
+  const synth = typeof window === 'undefined' ? undefined : window.speechSynthesis
+  if (!synth) return Promise.resolve()
+  return new Promise((resolve) => {
+    const utterance = new SpeechSynthesisUtterance(text)
+    utterance.lang = lang
+    utterance.rate = lang === 'en-IN' ? 0.95 : 0.82
+    const done = () => {
+      if (endCurrent === done) endCurrent = null
+      resolve()
+    }
+    endCurrent = () => {
+      synth.cancel()
+      done()
+    }
+    utterance.onend = done
+    utterance.onerror = done
+    synth.speak(utterance)
+  })
+}
+
+async function play(text: string, lang: string, clip: Promise<Blob>, started: number): Promise<void> {
+  let blob: Blob | null = null
+  try {
+    blob = await clip
+  } catch {
+    blob = null
+  }
+  if (started !== generation) return
+  if (blob) await playBlob(blob)
+  else await playWithBrowserVoice(text, lang)
+}
+
+/**
+ * Speaks `text` after the lines already queued. `lang` is a UI code such as
+ * "hi-IN". Does nothing while muted, unless `force` is set (a "Listen" button
+ * the user pressed themselves).
+ */
+export function speak(text: string, lang: string, options: { force?: boolean } = {}): Promise<void> {
+  if (typeof window === 'undefined' || !text.trim() || (muted && !options.force)) return Promise.resolve()
+  const started = generation
+  const clip = fetchClip(text, lang)
+  clip.catch(() => {}) // handled in play(); this only keeps the console quiet
+  const task = queue.then(() => (started === generation ? play(text, lang, clip, started) : undefined))
+  queue = task.catch(() => {})
+  return task
+}
+
+/** speak() after a delay. stopSpeaking() cancels it. */
+export function speakLater(text: string, lang: string, delayMs: number): void {
+  const timer = setTimeout(() => {
+    timers.delete(timer)
+    void speak(text, lang)
+  }, delayMs)
+  timers.add(timer)
+}
+
+/** Stops the line playing and drops everything queued, scheduled or downloading. */
+export function stopSpeaking(): void {
+  generation += 1
+  timers.forEach(clearTimeout)
+  timers.clear()
+  downloads.forEach((controller) => controller.abort())
+  downloads.clear()
+  endCurrent?.()
+  if (typeof window !== 'undefined') window.speechSynthesis?.cancel()
+  queue = Promise.resolve()
+}
+
+/** While muted, speak() is silent. Muting also stops what is playing. */
+export function setSpeechMuted(value: boolean): void {
+  muted = value
+  if (value) stopSpeaking()
+}

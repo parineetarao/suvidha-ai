@@ -1,0 +1,39 @@
+# Production overrides for a server where Caddy runs ON THE HOST and proxies to
+# 127.0.0.1:8000. Nothing here is used in local development. Use it together
+# with the main file:
+#
+#   docker compose -f docker/docker-compose.yml -f docker/docker-compose.prod.yml up -d
+#
+# What it changes: every published port is bound to 127.0.0.1, so Postgres,
+# Redis (which has no password), Adminer and the API cannot be reached from
+# the internet directly, only through Caddy. Without it, a client could also
+# skip Caddy and call the API on port 8000.
+# Needs Docker Compose 2.24 or newer (for !override).
+#
+# It also gives the compose network a fixed address range, so that the address
+# Caddy connects from is known in advance: set FORWARDED_ALLOW_IPS=172.28.0.0/24
+# in .env. Only this project's containers and the host are in that range.
+# If the range is already used on the server, change it here and in .env.
+#
+# If Caddy runs as a container in this compose project instead, do not publish
+# these ports at all; see README, "Voice in production".
+
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: 172.28.0.0/24
+
+services:
+  postgres:
+    ports: !override
+      - "127.0.0.1:5433:5432"
+  redis:
+    ports: !override
+      - "127.0.0.1:6379:6379"
+  backend:
+    ports: !override
+      - "127.0.0.1:8000:8000"
+  adminer:
+    ports: !override
+      - "127.0.0.1:8080:8080"
