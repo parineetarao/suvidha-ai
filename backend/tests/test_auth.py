@@ -180,3 +180,15 @@ async def test_logout_revokes_refresh_token(db_session, captured_otp):
 
     with pytest.raises(InvalidCredentials):
         auth_service.refresh_access_token(db_session, raw_refresh_token)
+
+@pytest.mark.parametrize("value", ["strict", "none"])
+def test_refresh_cookie_samesite_follows_setting(monkeypatch, value):
+    """REFRESH_COOKIE_SAMESITE=none is what a frontend on another domain needs; the cookie must stay Secure."""
+    from fastapi import Response
+    from app.api.v1 import auth as auth_api
+
+    monkeypatch.setattr(auth_api.settings, "refresh_cookie_samesite", value)
+    response = Response()
+    auth_api._set_refresh_cookie(response, "token")
+    header = response.headers["set-cookie"].lower()
+    assert f"samesite={value}" in header and "secure" in header and "httponly" in header

@@ -1,4 +1,5 @@
 from functools import lru_cache
+from typing import Literal
 from urllib.parse import quote_plus
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -34,6 +35,11 @@ class Settings(BaseSettings):
     jwt_access_ttl_min: int = 15
     jwt_refresh_ttl_days: int = 30
     otp_pepper: str
+
+    # SameSite of the refresh-token cookie: "strict" when the site and the API share one registrable
+    # domain; "none" when they are on different domains (e.g. a vercel.app frontend and an API on
+    # its own domain), otherwise the browser never sends the cookie and every reload logs the user out.
+    refresh_cookie_samesite: Literal["strict", "lax", "none"] = "strict"
 
     sms_mode: str = "mock"
     msg91_api_key: str = ""

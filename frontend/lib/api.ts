@@ -69,10 +69,13 @@ export type SchemeDetail = {
 
 export class ApiError extends Error {
   status?: number;
-  constructor(message: string, status?: number) {
+  /** True when the request never reached the server (offline, server down, CORS). */
+  network: boolean;
+  constructor(message: string, status?: number, network = false) {
     super(message);
     this.name = 'ApiError';
     this.status = status;
+    this.network = network;
   }
 }
 
@@ -92,9 +95,8 @@ async function apiFetch(input: string, init?: RequestInit): Promise<Response> {
   try {
     res = await fetch(input, init);
   } catch (err) {
-    throw new ApiError(
-      'Could not reach the backend at ' + API_BASE_URL + '. Is it running?'
-    );
+    // Pages show their own translated text for this: see `network`.
+    throw new ApiError('Network error', undefined, true);
   }
   if (!res.ok) {
     const detail = await parseErrorDetail(res);
@@ -165,7 +167,29 @@ export async function compareSchemes(
   const body = await res.json();
   return body.schemes;
 }
-export async function getSchemeFull(schemeId: string, language: ApiLanguage = 'en'): Promise<SchemeDetail> {
+/** GET /schemes/{code}/full (backend/app/api/v1/scheme_kit.py). All text is in the requested language. */
+export type SchemeFull = {
+  id: string;
+  scheme_code: string;
+  language: string;
+  name: string;
+  ministry: string | null;
+  category: string | null;
+  description: string | null;
+  benefits: string | null;
+  eligibility_text: string | null;
+  warning: string | null;
+  documents_required: string[];
+  steps: string[];
+  faqs: { question: string; answer: string }[];
+  rejection_risks: RejectionRisk[];
+  application_modes: string[];
+  application_url: string | null;
+  source_url: string | null;
+  available_languages: string[];
+};
+
+export async function getSchemeFull(schemeId: string, language: ApiLanguage = 'en'): Promise<SchemeFull> {
   const res = await apiFetch(`${API_BASE_URL}/schemes/${encodeURIComponent(schemeId)}/full?lang=${language}`);
   return res.json();
 }
