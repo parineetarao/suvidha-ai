@@ -1,0 +1,25 @@
+/* Printing the application pack: only the pack itself goes on paper (or into the PDF). */
+@media print {
+  body * {
+    visibility: hidden;
+  }
+  .apply-pack,
+  .apply-pack * {
+    visibility: visible;
+  }
+  .apply-pack {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    padding: 0 8mm;
+  }
+  .apply-pack section,
+  .apply-pack li {
+    break-inside: avoid;
+  }
+  .apply-no-print,
+  .apply-pack .apply-no-print {
+    display: none !important;
+  }
+}

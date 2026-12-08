@@ -1,0 +1,145 @@
+{
+  "portal_name": "Pradhan Mantri Jan-Dhan Yojana",
+  "portal_url": "https://pmjdy.gov.in/",
+  "verified_on": "2026-12-08",
+  "sources": [
+    "https://pmjdy.gov.in/",
+    "https://pmjdy.gov.in/files/forms/account-opening/English.pdf"
+  ],
+  "steps": [
+    "Download 'Account Opening Form -English' (or Hindi) from the PMJDY site; the form is titled 'FINANCIAL INCLUSION ACCOUNT OPENING FORM'.",
+    "Fill the bank branch and village details, then the 'Applicant Details' section.",
+    "A photograph is captured through the bank's system, or a latest photograph not older than six months is taken.",
+    "Sign or give a thumb impression (LTI) under the Declaration, with place and date.",
+    "Fill the nomination table and sign again.",
+    "Hand the form to the bank; the form itself is addressed to a bank ('Name of Bank')."
+  ],
+  "fields": [
+    {
+      "official_label": "Name of Bank",
+      "maps_to": "bank_name"
+    },
+    {
+      "official_label": "Name of the Branch",
+      "maps_to": "branch"
+    },
+    {
+      "official_label": "Village / Town",
+      "maps_to": null
+    },
+    {
+      "official_label": "Sub District / Block Name",
+      "maps_to": null
+    },
+    {
+      "official_label": "District",
+      "maps_to": "district"
+    },
+    {
+      "official_label": "State",
+      "maps_to": "state"
+    },
+    {
+      "official_label": "SSA Code / Ward No.",
+      "maps_to": null
+    },
+    {
+      "official_label": "Village Code / Town Code [as per census 2011]",
+      "maps_to": null
+    },
+    {
+      "official_label": "Name of Village/Town [as per census 2011]",
+      "maps_to": null
+    },
+    {
+      "official_label": "Full Name",
+      "maps_to": "full_name"
+    },
+    {
+      "official_label": "Marital Status",
+      "maps_to": "marital_status"
+    },
+    {
+      "official_label": "Gender",
+      "maps_to": "gender"
+    },
+    {
+      "official_label": "Name of Father / Spouse",
+      "maps_to": "father_or_spouse_name"
+    },
+    {
+      "official_label": "Address",
+      "maps_to": "address"
+    },
+    {
+      "official_label": "Pin Code",
+      "maps_to": "pincode"
+    },
+    {
+      "official_label": "Telephone & Mobile No.",
+      "maps_to": "mobile"
+    },
+    {
+      "official_label": "Date of Birth",
+      "maps_to": "date_of_birth"
+    },
+    {
+      "official_label": "Aadhaar/ EID No.",
+      "maps_to": "aadhaar_number"
+    },
+    {
+      "official_label": "PAN No.",
+      "maps_to": null
+    },
+    {
+      "official_label": "MNREGA JOB CARD NO",
+      "maps_to": null
+    },
+    {
+      "official_label": "Occupation / Profession",
+      "maps_to": "occupation_group"
+    },
+    {
+      "official_label": "Annual Income",
+      "maps_to": "annual_income"
+    },
+    {
+      "official_label": "No. of Dependents",
+      "maps_to": "dependents_count"
+    },
+    {
+      "official_label": "Detail of Assets",
+      "maps_to": null
+    },
+    {
+      "official_label": "Existing Bank A/c. of family members / household",
+      "maps_to": null
+    },
+    {
+      "official_label": "Kisan Credit Card",
+      "maps_to": null
+    },
+    {
+      "official_label": "Name of Nominee",
+      "maps_to": null
+    },
+    {
+      "official_label": "Relationship",
+      "maps_to": null
+    },
+    {
+      "official_label": "Age",
+      "maps_to": null
+    },
+    {
+      "official_label": "Date of Birth in case of minor",
+      "maps_to": null
+    },
+    {
+      "official_label": "Person authorised in case to receive the amount of deposit on behalf of the nominee in the event of my /minor(s) death.",
+      "maps_to": null
+    }
+  ],
+  "upload_specs": [],
+  "notes": "Fields were read by eye from the one-page scanned English PDF form linked on the PMJDY home page. This is a paper form handed to a bank, so there are no upload rules. 'Detail of Assets' has sub-items: Owning House (Y/N), Owning Farm (Y/N), No. of Animals, Any other. 'Kisan Credit Card' asks 'Whether Eligible Y / N'. 'Age' in the nomination table is the nominee's age, not the applicant's. The form also carries the line 'I request you to issue me a Rupay Card' and an overdraft paragraph. No step-by-step 'how to apply' page on the site was opened; the steps follow the layout of the form. Individual banks may use their own version of this form."
+}

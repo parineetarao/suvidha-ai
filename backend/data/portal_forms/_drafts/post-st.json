@@ -1,0 +1,174 @@
+{
+  "portal_name": "NSP : National Scholarship Portal",
+  "portal_url": "https://scholarships.gov.in/",
+  "verified_on": "2026-12-08",
+  "sources": [
+    "https://scholarships.gov.in/",
+    "https://scholarships.gov.in/Students",
+    "https://scholarships.gov.in/studentFAQs",
+    "https://scholarships.gov.in/All-Scholarships",
+    "https://scholarships.gov.in/public/FAQ/NSP_User_Manual_v1.0.pdf",
+    "https://tribal.nic.in/Scholarship.aspx",
+    "https://tribal.nic.in/downloads/guidelines/post-matric/EDUPostMatricScholarshipPMSforSTstudents230513.pdf"
+  ],
+  "steps": [
+    "Do the One Time Registration (OTR): read the general instructions, register a mobile number with OTP and captcha, complete eKYC (Aadhaar OTP, or Aadhaar enrolment ID, or a parent/guardian's Aadhaar), fill basic information, and note the OTR ID shown at the end.",
+    "Log in to the NSP application module with the OTR ID, password and captcha.",
+    "Under 'My Applications' choose 'Apply Fresh', agree to the disclaimer, then select Domicile State (cannot be changed later), scholarship category and the scholarship; only one scholarship can be active at a time.",
+    "Fill 'General Information' (personal details come from OTR; enter the other details and permanent address).",
+    "Fill 'Academic Details': select the institute with 'Get Institute', then present course details, previous academic details, 10th class, 12th class and competitive exam details.",
+    "Fill 'Application Specific' details if the domicile state requires them (ration card, UDID), pick a scheme under 'Scheme Available', and fill 'Scheme Specific Details' if shown.",
+    "Under 'Upload Documents' upload each required document, then press 'Final Submit'; no changes are allowed after final submission.",
+    "Under the Ministry of Tribal Affairs guidelines for this scheme, the application goes through the Head of the Institution to the officer named by the student's own State/UT Government."
+  ],
+  "fields": [
+    {
+      "official_label": "Domicile State",
+      "maps_to": "state"
+    },
+    {
+      "official_label": "Scholarship Category",
+      "maps_to": null
+    },
+    {
+      "official_label": "Name",
+      "maps_to": "full_name"
+    },
+    {
+      "official_label": "Gender",
+      "maps_to": "gender"
+    },
+    {
+      "official_label": "Date of Birth",
+      "maps_to": "date_of_birth"
+    },
+    {
+      "official_label": "Father's Name",
+      "maps_to": "father_or_spouse_name"
+    },
+    {
+      "official_label": "Mother's Name",
+      "maps_to": null
+    },
+    {
+      "official_label": "Community",
+      "maps_to": "category"
+    },
+    {
+      "official_label": "Religion",
+      "maps_to": null
+    },
+    {
+      "official_label": "Annual Family Income",
+      "maps_to": "annual_income"
+    },
+    {
+      "official_label": "Is Disabled?",
+      "maps_to": null
+    },
+    {
+      "official_label": "Parent's Profession",
+      "maps_to": null
+    },
+    {
+      "official_label": "Marital Status",
+      "maps_to": "marital_status"
+    },
+    {
+      "official_label": "Any of the Parents not alive",
+      "maps_to": null
+    },
+    {
+      "official_label": "District",
+      "maps_to": "district"
+    },
+    {
+      "official_label": "Locality",
+      "maps_to": null
+    },
+    {
+      "official_label": "House No./ Street No.",
+      "maps_to": "address"
+    },
+    {
+      "official_label": "Pin Code",
+      "maps_to": "pincode"
+    },
+    {
+      "official_label": "Select your Institute",
+      "maps_to": "institution_name"
+    },
+    {
+      "official_label": "Present Class/ Course",
+      "maps_to": "course_or_class"
+    },
+    {
+      "official_label": "Present Class/ Course Year",
+      "maps_to": "study_year"
+    },
+    {
+      "official_label": "Present Class Start Date",
+      "maps_to": null
+    },
+    {
+      "official_label": "Admission/ Registration/ Enrolment Number",
+      "maps_to": null
+    },
+    {
+      "official_label": "Admission/ Registration/ Enrolment Year",
+      "maps_to": null
+    },
+    {
+      "official_label": "Roll No.",
+      "maps_to": null
+    },
+    {
+      "official_label": "Section",
+      "maps_to": null
+    },
+    {
+      "official_label": "Mode of Study",
+      "maps_to": null
+    },
+    {
+      "official_label": "Hosteler",
+      "maps_to": "is_hosteller"
+    },
+    {
+      "official_label": "Previous Board/ University",
+      "maps_to": null
+    },
+    {
+      "official_label": "Previous Passing Year",
+      "maps_to": null
+    },
+    {
+      "official_label": "Previous Class/ Course",
+      "maps_to": null
+    },
+    {
+      "official_label": "Previous Class %",
+      "maps_to": "last_exam_percentage"
+    },
+    {
+      "official_label": "Ration Card Number:",
+      "maps_to": null
+    },
+    {
+      "official_label": "Identification Mode:",
+      "maps_to": null
+    },
+    {
+      "official_label": "UDID/ UDID ENROLMENT NO:",
+      "maps_to": "has_udid"
+    }
+  ],
+  "upload_specs": [
+    {
+      "document": "Upload/ Link Document(s) (the list of documents depends on the scheme selected)",
+      "format": "pdf/ jpg/ jpeg",
+      "max_size": "200kb (minimum 20kb)"
+    }
+  ],
+  "notes": "IMPORTANT FOR REVIEWER: this is NOT a form specific to the Post Matric Scholarship for ST students. That exact scheme was not found as a central scheme on scholarships.gov.in (the only Ministry of Tribal Affairs scheme listed there today is 'National Fellowship And Scholarship For Higher Education Of ST Students'). The Ministry's own guidelines (scanned 2013 PDF on tribal.nic.in, section XI 'Procedure for Applying') say applications are made on forms prescribed by the States/UTs, so a Maharashtra student probably applies on a Maharashtra state portal, which was not checked. What is recorded here is the GENERIC National Scholarship Portal student application, read by eye from screenshots in the official 'Student User Manual' PDF (NSP_User_Manual_v1.0.pdf); the example in the manual uses scholarship category 'Post Matric/Top Class/MCM'. The live form is behind OTR login and was not opened. Name, Gender, Date of Birth, Father's Name and Mother's Name are shown read-only (fetched from OTR). Screenshots for 10th class, 12th class, competitive exam, scheme-specific pages and the OTR basic-information page were not transcribed. The upload rule is the note printed on the manual's Upload Documents screen: 'Document should be in pdf/ jpg/ jpeg format and file size must be in between 20kb to 200kb'; the two documents in that screenshot belong to a different scheme and are not listed, and the document name in upload_specs is a description, not an official document name. The 2013 guidelines list what a paper application comprises: the prescribed form, a passport size photograph with signature, attested copies of certificates of all examinations passed, a caste certificate signed by an authorised Revenue Officer not below the rank of Tahsildar, an income declaration/affidavit or employer income certificate, and (for renewals) a receipt for the previous year's scholarship. The Ministry's DBT portal https://dbttribal.gov.in/ was opened but shows no student form on its home page."
+}

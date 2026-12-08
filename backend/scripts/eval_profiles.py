@@ -27,7 +27,7 @@ def llm_profile(query, pause):
     if not qu.has_cached_profile(query):
         qu.extract_profile_from_query(query)
         time.sleep(pause)
-    return qu._load_cache().get(qu._cache_key(query))
+    return qu.cached_profile(query)
 
 
 def count_facts(expected, wrong):

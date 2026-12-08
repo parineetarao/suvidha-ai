@@ -1,0 +1,99 @@
+{
+  "portal_name": "Pradhan Mantri Awaas Yojana - Gramin",
+  "portal_url": "https://pmayg.dord.gov.in/",
+  "verified_on": "2026-12-08",
+  "sources": [
+    "https://pmayg.dord.gov.in/netiayHome/Home.aspx",
+    "https://pmayg.dord.gov.in/infoapp.html",
+    "https://dashboard.pmayg.dord.gov.in/netiay/awaasplus2.0_Doc/SOP_AwaasPlus2024.pdf",
+    "https://pmayg.dord.gov.in/netiayHome/Document/Document-PMAYG-Registratio-Manual.pdf"
+  ],
+  "steps": [
+    "There is no citizen application form on the website. Households are identified through a survey (Awaas+ 2024) done on the AwaasPlus mobile app, either by a Gram Panchayat surveyor (assisted survey) or by the citizen (self-survey).",
+    "Self-survey, per the official SOP: download the AwaasPlus app (Android only); any citizen with a valid Aadhaar number can log in; only one self-survey per device.",
+    "Log in with Aadhaar face-authentication e-KYC, then add a new survey and select the household location up to village level.",
+    "Enter personal information for all household members, including Aadhaar numbers, mobile numbers and other socio-economic details; choose one member as the potential beneficiary (a female member if the family has one).",
+    "Complete face-authentication e-KYC of the chosen beneficiary; bank account details may be entered but are not mandatory.",
+    "Answer the house type questionnaire and take geo-tagged photos of the existing house and the proposed site; choose a housing design preference.",
+    "Check the preview, give the declaration and upload; after upload no changes can be made. A Gram Panchayat surveyor then corroborates the self-survey and officials verify it.",
+    "The website home page currently says survey enumeration is concluded and offers: Check Eligibility, Track Your Application, View Sanction & Payment."
+  ],
+  "fields": [
+    {
+      "official_label": "Gender",
+      "maps_to": "gender"
+    },
+    {
+      "official_label": "Owner Ship Type",
+      "maps_to": null
+    },
+    {
+      "official_label": "Kin to",
+      "maps_to": null
+    },
+    {
+      "official_label": "Person With Disability",
+      "maps_to": null
+    },
+    {
+      "official_label": "Type of disability",
+      "maps_to": "disability_type"
+    },
+    {
+      "official_label": "Percentage of disability",
+      "maps_to": "disability_percentage"
+    },
+    {
+      "official_label": "Mobile Number Details",
+      "maps_to": "mobile"
+    },
+    {
+      "official_label": "Aadhaar No. Details",
+      "maps_to": "aadhaar_number"
+    },
+    {
+      "official_label": "Whether Any Member Suffering From",
+      "maps_to": null
+    },
+    {
+      "official_label": "Bank Type",
+      "maps_to": null
+    },
+    {
+      "official_label": "Bank Name",
+      "maps_to": "bank_name"
+    },
+    {
+      "official_label": "Branch Name",
+      "maps_to": "branch"
+    },
+    {
+      "official_label": "Bank Account Number",
+      "maps_to": "account_number"
+    },
+    {
+      "official_label": "Beneficiary Name as per bank account",
+      "maps_to": "account_holder_name"
+    },
+    {
+      "official_label": "Whether beneficiary want to avail loan",
+      "maps_to": null
+    },
+    {
+      "official_label": "The Beneficiary Job Card Number as registered with MGNREGA",
+      "maps_to": null
+    },
+    {
+      "official_label": "Beneficiary SBM(Swachh Bharat Mission) Number",
+      "maps_to": null
+    }
+  ],
+  "upload_specs": [
+    {
+      "document": "Upload Consent Form(A document in consent of using of Aadhaar on behalf of beneficiary)",
+      "format": null,
+      "max_size": null
+    }
+  ],
+  "notes": "IMPORTANT FOR REVIEWER: citizens do not fill these fields themselves. They come from the official 'PMAYG BENEFICIARY REGISTRATION MANUAL' PDF, which describes the registration screen that panchayat/block office staff fill for a household already on the list; they are recorded so the citizen knows what the office will ask for. Labels are as written in the manual text (screenshots in the manual were not read). 'Owner Ship Type' options in the manual: Joint (Husband and Wife), Self (For transgender), Man, Woman-Married, Woman-Unmarried, Woman-Widow. 'Whether Any Member Suffering From' options: Leprosy or Cancer or HIV/AIDS or None. The loan option says amount can be between Rs.10000 and Rs.70000. The exact questions inside the AwaasPlus mobile app survey were not seen; only the SOP's description. The home page statement that survey enumeration is concluded means self-survey may no longer be open; a human should confirm. The SOP still gives the old address https://pmayg.nic.in, which did not resolve today."
+}

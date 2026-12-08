@@ -1,0 +1,100 @@
+{
+  "portal_name": "National Social Assistance Programme (NSAP)",
+  "portal_url": "https://nsap.dord.gov.in/",
+  "verified_on": "2026-12-08",
+  "sources": [
+    "https://nsap.dord.gov.in/",
+    "https://nsap.dord.gov.in/circular.do?method=showguidlines",
+    "https://nsap.dord.gov.in/Guidelines/Revised_guidelines.pdf",
+    "https://sjsa.maharashtra.gov.in/service/%e0%a4%b5%e0%a4%bf%e0%a4%b6%e0%a5%87%e0%a4%b7-%e0%a4%b8%e0%a4%b9%e0%a4%be%e0%a4%af%e0%a5%8d%e0%a4%af-%e0%a4%af%e0%a5%8b%e0%a4%9c%e0%a4%a8%e0%a4%be/",
+    "https://aaplesarkar.mahaonline.gov.in/en"
+  ],
+  "steps": [
+    "An application is needed to enrol a new beneficiary. States prepare the form in the local language and make it available free of cost.",
+    "Fill the application; for age, a birth certificate or school certificate is relied on, and in their absence a ration card or EPIC may be considered.",
+    "A Verification Officer verifies the application (the guidelines say within two weeks) and recommends sanction or rejection.",
+    "The list of applicants is discussed in the Gram Sabha (rural) or Ward Sabha / Area Sabha (urban).",
+    "The Sanctioning Authority issues a Sanction Order; processing from receipt to sanction or rejection should not exceed four weeks. A Pensioners Passbook is issued.",
+    "If rejected, the reason is intimated and the applicant can appeal to the Sanctioning Authority and then to the authority above it."
+  ],
+  "fields": [
+    {
+      "official_label": "Pension Scheme",
+      "maps_to": null
+    },
+    {
+      "official_label": "Name of Pensioner",
+      "maps_to": "full_name"
+    },
+    {
+      "official_label": "Fathers/Mothers Name Or Husbands/Wifes Name",
+      "maps_to": "father_or_spouse_name"
+    },
+    {
+      "official_label": "Gender (Male/Female)",
+      "maps_to": "gender"
+    },
+    {
+      "official_label": "Date of Birth or (Proof of Birth)",
+      "maps_to": "date_of_birth"
+    },
+    {
+      "official_label": "Category (SC/ST/OBC/Minority/Gen.)",
+      "maps_to": "category"
+    },
+    {
+      "official_label": "Address",
+      "maps_to": "address"
+    },
+    {
+      "official_label": "Village/locality",
+      "maps_to": null
+    },
+    {
+      "official_label": "GramPanchayat:/Ward:",
+      "maps_to": null
+    },
+    {
+      "official_label": "Sub District/Block",
+      "maps_to": null
+    },
+    {
+      "official_label": "District",
+      "maps_to": "district"
+    },
+    {
+      "official_label": "State",
+      "maps_to": "state"
+    },
+    {
+      "official_label": "PIN",
+      "maps_to": "pincode"
+    },
+    {
+      "official_label": "Aadhar no.",
+      "maps_to": "aadhaar_number"
+    },
+    {
+      "official_label": "Ration Card no.",
+      "maps_to": null
+    },
+    {
+      "official_label": "Electoral Photo Identity Card (EPIC) no.",
+      "maps_to": null
+    },
+    {
+      "official_label": "BPL Detail: Year / Location / Family ID no. / Member ID no.",
+      "maps_to": "is_bpl"
+    },
+    {
+      "official_label": "In case of Disability Pension- Type of Disability",
+      "maps_to": "disability_type"
+    },
+    {
+      "official_label": "Details of Bank/ Post Office Account of Pensioner",
+      "maps_to": "account_number"
+    }
+  ],
+  "upload_specs": [],
+  "notes": "IMPORTANT FOR REVIEWER: this is the NATIONAL specimen form ('APPLICATION FOR NATIONAL SOCIAL ASSISTANCE PROGRAMME (NSAP)', Annexure IV of the NSAP Revised Guidelines PDF), not Maharashtra's own form. The guidelines say each State may prepare its own format, so the form used at a Maharashtra tahsil office or on Aaple Sarkar may differ. Maharashtra's Social Justice & Special Assistance Department page (sjsa.maharashtra.gov.in, 'Vishesh Sahayya Yojana' service page, in Marathi) only names the Indira Gandhi old age pension scheme and points to nsap.nic.in for information; it shows no form. nsap.nic.in did not resolve today (DNS error); nsap.dord.gov.in is the working NSAP site. The Aaple Sarkar home page lists a service 'Sanjay Gandhi Niradhar Yojana /Shravan Bal Yojana' under the same department, but no Indira Gandhi old age pension form was seen there and nothing behind its login was opened. 'Pension Scheme' is a choice of IGNOAPS / IGNWPS / IGNDPS. 'BPL Detail' is four blanks printed on one line; the label here joins them with slashes. 'Fathers/Mothers Name Or Husbands/Wifes Name' and 'Date of Birth or (Proof of Birth)' are each printed over several lines on the form and joined here. The form has an optional photo box and ends with the applicant's signature/thumb impression and a Verification Officer counter signature. No online upload rules were seen. portal_url is the NSAP site, which is an information site and not a place where a Maharashtra citizen actually starts an application; a human must decide the right Maharashtra starting page."
+}

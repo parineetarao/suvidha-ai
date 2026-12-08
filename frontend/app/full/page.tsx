@@ -19,7 +19,8 @@ import { canListenInBrowser, listenInBrowser } from '@/lib/speech-input'
 import { DocumentReadinessCheck } from '@/components/document-readiness/DocumentReadinessCheck'
 import { NameConsistencyCard } from '@/components/document-readiness/NameConsistencyCard'
 import { ReadinessSummary } from '@/components/document-readiness/ReadinessSummary'
-import { ApplicationPreparationForm } from '@/components/full-mode/ApplicationPreparationForm'
+import { ApplyFlow } from '@/components/apply/ApplyFlow'
+import { saveSearchProfile } from '@/lib/apply/use-apply-state'
 import { FileCheck2, Trash2 } from 'lucide-react'
 import { apiPatch, apiPut, ApiError as ApiClientError } from "@/lib/api-client"
 import { useAuth } from "@/lib/auth-context"
@@ -740,6 +741,8 @@ function FullModePageContent() {
       setHasSearched(true)
       if (items.length > 0) {
         selectScheme(items[0].schemeId, items[0].matchScore, items[0].reasons, matches[0].warnings, 0)
+        // The preparation flow starts from what the search understood; it travels in sessionStorage, never in the address.
+        understandQuery(trimmed, toApiLanguage(lang)).then((u) => saveSearchProfile((u as { profile?: Record<string, unknown> }).profile ?? {})).catch(() => {})
       } else {
         try {
           const u = await understandQuery(trimmed, toApiLanguage(lang))
@@ -773,6 +776,7 @@ function FullModePageContent() {
     const panel = searchParams.get('panel')
     if (panel === 'prep') {
       setActivePanel('prep')
+      setShowProfileForm(true)
     }
     const q = searchParams.get('q')
     if (q) {
@@ -1171,7 +1175,7 @@ Place: ${profileData.state}`
               }}
               onMouseEnter={(e) => { if (activePanel !== item.id) e.currentTarget.style.background = 'rgba(255,255,255,0.08)' }}
               onMouseLeave={(e) => { if (activePanel !== item.id) e.currentTarget.style.background = 'transparent' }}
-              onClick={() => setActivePanel(item.id as ActivePanel)}
+              onClick={() => { setActivePanel(item.id as ActivePanel); if (item.id === 'prep') setShowProfileForm(true) }}
             >
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke={activePanel === item.id ? 'white' : 'rgba(255,255,255,0.6)'} strokeWidth="2" strokeLinecap="round">
                 {item.id === 'schemes' && <><circle cx="11" cy="11" r="8" /><path d="m21 21-4.35-4.35" /></>}
@@ -1710,7 +1714,7 @@ Place: ${profileData.state}`
                       padding: '7px', fontSize: '10px', fontWeight: 700, cursor: 'pointer',
                       fontFamily: 'inherit', width: '100%'
                     }}
-                    onClick={() => { setActivePanel('prep'); if (!hasProfile) setShowProfileForm(false) }}
+                    onClick={() => { setActivePanel('prep'); setShowProfileForm(true) }}
                   >
                     {g(S.full.generateDoc, lang)}
                   </button>
@@ -1977,6 +1981,7 @@ Place: ${profileData.state}`
                         onClick={() => {
                           setSelectedScheme(scheme)
                           setActivePanel('prep')
+                          setShowProfileForm(true)
                         }}
                       >
                         {g(S.full.startPrep, lang)}
@@ -2045,54 +2050,7 @@ Place: ${profileData.state}`
           )}
 
           {activePanel === 'prep' && showProfileForm && (
-            <ApplicationPreparationForm
-              lang={lang}
-              schemeName={schemeName}
-              schemeCategory={schemeCategory}
-              requiredDocuments={requiredDocs}
-              profileData={profileData}
-              onFieldChange={updateProfile}
-              onBack={() => setShowProfileForm(false)}
-              onSubmit={async () => {
-                try {
-                  await apiPatch("/users/me", toUserPatchPayload(profileData))
-                  await apiPut("/users/me/profile", toProfilePutPayload(profileData))
-                  setHasProfile(true)
-                  setShowProfileForm(false)
-                } catch (err) {
-                  const message = err instanceof ApiError ? String(err.message) : "Could not save your profile. Please try again."
-                  alert(message)
-                  return
-                }
-
-                // Connect to the real applications backend (POST /applications)
-                // now that the profile is saved — starts a real draft
-                // Application row for this scheme. dbId is only populated
-                // once GET /schemes/{id} has resolved (see detailToSchemeItem);
-                // if it's still empty (e.g. scheme selected from a stale
-                // state), skip silently rather than sending a bad request.
-                if (!selectedScheme.dbId) return
-                setApplicationStatus('creating')
-                try {
-                  const created = await createApplication(selectedScheme.dbId)
-                  setCurrentApplicationId(created.id)
-                  setApplicationStatus('created')
-                  refreshApplications()
-                } catch (err) {
-                  if (err instanceof ApiClientError && err.status === 400) {
-                    setApplicationStatus('exists')
-                    // No id came back on the 400 — resolve it from the
-                    // user's existing applications so Generate Letter still
-                    // has something to call.
-                    const list = await refreshApplications()
-                    const existing = list?.find((a) => a.scheme_id === selectedScheme.dbId)
-                    setCurrentApplicationId(existing?.id ?? null)
-                  } else {
-                    setApplicationStatus('error')
-                  }
-                }
-              }}
-            />
+            <ApplyFlow schemeCode={selectedScheme.schemeId} lang={lang} />
           )}
 
           {activePanel === 'prep' && hasProfile && !showProfileForm && (

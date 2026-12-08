@@ -20,3 +20,8 @@ tsconfig.tsbuildinfo
 # Copied from node_modules by scripts/setup-ocr-assets.mjs
 public/tesseract/
 public/pdfjs/
+
+# End-to-end tests: synthetic documents drawn at run time, and Playwright output
+e2e/.generated/
+test-results/
+playwright-report/

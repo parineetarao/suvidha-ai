@@ -1,0 +1,180 @@
+{
+  "portal_name": "Mukhyamantri - Majhi Ladki Bahin Yojana",
+  "portal_url": "https://ladakibahin.maharashtra.gov.in/",
+  "verified_on": "2026-12-08",
+  "sources": [
+    "https://ladakibahin.maharashtra.gov.in/",
+    "https://ladakibahin.maharashtra.gov.in/assets/index-CrugNx3A.js"
+  ],
+  "steps": [
+    "Open the portal and log in; the login screen asks for 'Mobile No.' and the site also has 'Create Account', 'Resend OTP' and 'Verify' options.",
+    "Open the menu item 'Application of Mukhyamantri - Majhi Ladki Bahin Yojana'.",
+    "Fill the 'Registration Form': the woman's basic details, then 'Applicant's current address & Other Information', then 'Applicant's Bank Details'.",
+    "Under 'Upload all the document mentioned below', upload each listed document (file size must be between 50KB and 5MB).",
+    "Download the Hamipatra (affidavit) from the 'Download' link, sign it, and upload it as 'Applicant's Hamipatra (Signature and Upload)'.",
+    "Tick 'Accept Disclaimer of hamipatra' and press 'Save Information'. The form warns: 'Double-check all info before submitting. Editing will not be allowed after submission.'"
+  ],
+  "fields": [
+    {
+      "official_label": "Woman's Full Name As Per Aadhar",
+      "maps_to": "full_name"
+    },
+    {
+      "official_label": "Father/husband's name",
+      "maps_to": "father_or_spouse_name"
+    },
+    {
+      "official_label": "Maiden Name of Woman",
+      "maps_to": null
+    },
+    {
+      "official_label": "Marital Status",
+      "maps_to": "marital_status"
+    },
+    {
+      "official_label": "Date of Birth (DD / MM / YYYY)",
+      "maps_to": "date_of_birth"
+    },
+    {
+      "official_label": "Are you born in Maharashtra?",
+      "maps_to": null
+    },
+    {
+      "official_label": "Name of born state",
+      "maps_to": null
+    },
+    {
+      "official_label": "Applicant's Full Address",
+      "maps_to": "address"
+    },
+    {
+      "official_label": "Pincode",
+      "maps_to": "pincode"
+    },
+    {
+      "official_label": "District",
+      "maps_to": "district"
+    },
+    {
+      "official_label": "Taluka",
+      "maps_to": null
+    },
+    {
+      "official_label": "Village",
+      "maps_to": null
+    },
+    {
+      "official_label": "Municipal Corporation / Council",
+      "maps_to": null
+    },
+    {
+      "official_label": "Ward",
+      "maps_to": null
+    },
+    {
+      "official_label": "Constituency",
+      "maps_to": null
+    },
+    {
+      "official_label": "Mobile No.",
+      "maps_to": "mobile"
+    },
+    {
+      "official_label": "Are you a beneficiary of any other financial schemes implemented by State/Central Government?",
+      "maps_to": null
+    },
+    {
+      "official_label": "Scheme Name",
+      "maps_to": null
+    },
+    {
+      "official_label": "If Yes Amount Per Month (₹)",
+      "maps_to": null
+    },
+    {
+      "official_label": "Bank Full Name",
+      "maps_to": "bank_name"
+    },
+    {
+      "official_label": "Account Holder's Name",
+      "maps_to": "account_holder_name"
+    },
+    {
+      "official_label": "Bank Account No.",
+      "maps_to": "account_number"
+    },
+    {
+      "official_label": "Confirm Bank Account No.",
+      "maps_to": "account_number"
+    },
+    {
+      "official_label": "IFSC Code",
+      "maps_to": "ifsc"
+    },
+    {
+      "official_label": "Is your bank account seeded with Bank Account?. (If your bank account is not seeded then seed your bank account with Aadhar.)",
+      "maps_to": null
+    },
+    {
+      "official_label": "Do you have an orange or yellow ration card?",
+      "maps_to": "ration_card_type"
+    },
+    {
+      "official_label": "Accept Disclaimer of hamipatra",
+      "maps_to": null
+    }
+  ],
+  "upload_specs": [
+    {
+      "document": "Aadhar Card Front",
+      "format": null,
+      "max_size": "5MB (minimum 50KB)"
+    },
+    {
+      "document": "Aadhar Card Back",
+      "format": null,
+      "max_size": "5MB (minimum 50KB)"
+    },
+    {
+      "document": "Domicile Certificate / Birth Certificate / School Leaving Certificate / Ration Card from 15 years ago / Voter ID from 15 years ago (any one of these)",
+      "format": "JPG/JPEG/PNG/PDF",
+      "max_size": "5MB (minimum 50KB)"
+    },
+    {
+      "document": "Income Certificate",
+      "format": "JPG/JPEG/PNG/PDF",
+      "max_size": "5MB (minimum 50KB)"
+    },
+    {
+      "document": "Orange Ration Card Or Yellow Ration Card Front",
+      "format": "JPG/JPEG/PNG/PDF",
+      "max_size": "5MB (minimum 50KB)"
+    },
+    {
+      "document": "Orange Ration Card Or Yellow Ration Card Back",
+      "format": "JPG/JPEG/PNG/PDF",
+      "max_size": "5MB (minimum 50KB)"
+    },
+    {
+      "document": "Applicant's Hamipatra (Signature and Upload)",
+      "format": "JPG/JPEG/PNG/PDF",
+      "max_size": "5MB (minimum 50KB)"
+    },
+    {
+      "document": "Bank Passbook",
+      "format": "JPG/JPEG/PNG/PDF",
+      "max_size": "5MB (minimum 50KB)"
+    },
+    {
+      "document": "Applicant's Photo",
+      "format": "JPG/JPEG/PNG",
+      "max_size": "5MB (minimum 50KB)"
+    },
+    {
+      "document": "If the woman was born in another state, husband's Domicile Certificate / Birth Certificate / School Leaving Certificate / Ration Card from 15 years ago / Voter ID from 15 years ago (any one of these)",
+      "format": "JPG/JPEG/PNG/PDF",
+      "max_size": "5MB (minimum 50KB)"
+    }
+  ],
+  "notes": "IMPORTANT FOR REVIEWER: the portal is a JavaScript-only page and the form is behind login, so the rendered form was NOT seen. Every label, upload name and file rule here was read from the English text table inside the site's own script file (assets/index-CrugNx3A.js), matched to the registration-form component that includes bank details. The script file name changes when the site is updated. The script contains a second, older-looking copy of the form that also has a 'Caste' field (General / SC/ST) and no bank section; 'Caste' is left out here. 'Aadhar No.' appears in the script under an Aadhaar/e-KYC consent section, not inside this form, so it is not listed as a field. Aadhar Card Front/Back show no file-type line in the script (only the 50KB to 5MB size line). The step order is inferred from the menu and form layout in the script, not from a how-to page. It was not possible to confirm whether the portal is currently accepting new applications. A human should log in once and compare."
+}

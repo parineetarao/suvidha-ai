@@ -14,6 +14,13 @@ const nextConfig = {
   logging: {
     browserToTerminal: true,
   },
+  // The application-preparation pages send no referrer at all. The later rule wins for /apply.
+  async headers() {
+    return [
+      { source: '/:path*', headers: [{ key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' }] },
+      { source: '/apply/:path*', headers: [{ key: 'Referrer-Policy', value: 'no-referrer' }] },
+    ]
+  },
 }
 
 export default nextConfig

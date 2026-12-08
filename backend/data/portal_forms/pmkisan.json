@@ -1,0 +1,56 @@
+{
+  "portal_name": "PM Kisan Samman Nidhi",
+  "portal_url": "https://pmkisan.gov.in/RegistrationFormupdated.aspx",
+  "verified_on": "2026-12-08",
+  "sources": [
+    "https://pmkisan.gov.in/",
+    "https://pmkisan.gov.in/RegistrationFormupdated.aspx",
+    "https://pmkisan.gov.in/Documents/RevisedFAQ.pdf",
+    "https://pmkisan.gov.in/Documents/RevisedPM-KISANOperationalGuidelines(English).pdf"
+  ],
+  "steps": [
+    "On pmkisan.gov.in open 'New Farmer Registration' (page title: 'NEW FARMER REGISTRATION FORM'); a language can be chosen at the top.",
+    "Enter the Aadhaar number, the mobile number, select the State and type the Captcha Code.",
+    "Read the Aadhaar consent text and tick 'I understand and agree with the above statements'.",
+    "Press 'Get OTP'. The page says the Aadhaar will be authenticated with UIDAI and registration can proceed only if it is authenticated.",
+    "After authentication, fill the online form; the official FAQ says it has certain mandatory fields and a self-declaration regarding eligibility.",
+    "After submission the form goes automatically to the State Nodal Officer (SNO) for verification; the SNO uploads verified data to the PM-KISAN portal.",
+    "Check progress later with 'Status of Self Registered Farmer/ CSC Farmers' on the home page."
+  ],
+  "fields": [
+    {
+      "official_label": "Enter Aadhaar No :",
+      "maps_to": "aadhaar_number"
+    },
+    {
+      "official_label": "Enter Mobile No :",
+      "maps_to": "mobile"
+    },
+    {
+      "official_label": "State",
+      "maps_to": "state"
+    },
+    {
+      "official_label": "Captcha Code",
+      "maps_to": null
+    }
+  ],
+  "upload_specs": [],
+  "notes": "Only the four labels of the first registration screen are listed as fields; the rest of the form is behind Aadhaar OTP and was not seen. 'from_guidelines_not_form_labels' lists the farmer attributes of section 9.3 of the Operational Guidelines for a human to confirm on the live form; the app does not show them. PARTIAL. Only the first screen of the online form was seen; everything after 'Get OTP' is behind Aadhaar OTP and was not opened. The first four fields ('Enter Aadhaar No :', 'Enter Mobile No :', 'State', 'Captcha Code') are the labels on that first screen. The remaining fields (District ... Khasra Number) are NOT labels from the online form: they are the 'farmer attributes' listed in section 9.3 of the Revised Operational Guidelines PDF (essential: State, District, Sub-District/Block, Village, Farmer Name, Aadhaar Number, Gender, Category, IFSC Code, Bank Account Number; optional: Father name, Address, Mobile Number, Date of Birth/Age, Farm-Size in Hectare, Survey Number, Khasra Number). The live form may word them differently or ask for more (for example land documents). No upload rules were visible anywhere. Steps 5 and 6 come from question 22 of the Revised FAQ PDF. The registration page also contains a hidden pop-up text: 'Your farmer Id not generated,Do you want to download the process of FarmerID creation?', which suggests a Farmer ID check; this was not explored.",
+  "from_guidelines_not_form_labels": [
+    "District",
+    "Sub-District/Block",
+    "Village",
+    "Farmer Name",
+    "Gender",
+    "Category",
+    "IFSC Code",
+    "Bank Account Number",
+    "Father name",
+    "Address",
+    "Date of Birth/Age",
+    "Farm-Size in Hectare",
+    "Survey Number",
+    "Khasra Number"
+  ]
+}
