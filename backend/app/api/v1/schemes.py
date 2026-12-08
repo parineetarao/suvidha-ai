@@ -17,13 +17,13 @@ authentication dependency is wired up.
 import logging
 
 import numpy as np
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query
 from pydantic import TypeAdapter
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.core import cache
-from app.db.session import get_db
+from app.db.session import SessionLocal, get_db
 from app.models.scheme import Scheme
 from app.schemas.scheme import (
     MatchReason as MatchReasonOut,
@@ -196,14 +196,62 @@ def search_schemes(body: SchemeSearchIn, db: Session = Depends(get_db)):
     return [_to_scheme_match(result, body.language) for result in results]
 
 
+# (scheme_code, language) pairs whose name has been sent for translation by this process.
+_names_requested: set[tuple[str, str]] = set()
+
+
+def _in_english(name: str | None) -> bool:
+    """True when a name stored for another language is missing or still the English one (no letter outside ASCII)."""
+    return not any(ord(ch) > 127 and ch.isalpha() for ch in name or "")
+
+
+def _refresh_names_in(db: Session, codes: list[str], lang: str) -> None:
+    """Has ensure_translated redo the names of `codes` that are stored in English, and saves what comes back."""
+    from app.services.lazy_translate import ensure_translated
+
+    before = {}
+    for scheme in db.scalars(select(Scheme).where(Scheme.scheme_code.in_(codes))).all():
+        stored = dict(scheme.translations or {})
+        entry = dict(stored.get(lang) or {})
+        if _in_english(entry.get("name")):
+            before[scheme] = scheme.translations
+            entry.pop("name", None)          # ensure_translated only fills a name that is not there
+            scheme.translations = {**stored, lang: entry}
+    ensure_translated(db, list(before), lang)
+    for scheme, translations in before.items():
+        if not ((scheme.translations or {}).get(lang) or {}).get("name"):
+            scheme.translations = translations   # no answer this time: keep the stored name and ask again later
+            _names_requested.discard((scheme.scheme_code, lang))
+    db.commit()
+
+
+def _refresh_names(codes: list[str], lang: str) -> None:
+    """Runs after the response has been sent, with a session of its own. Never raises."""
+    db = SessionLocal()
+    try:
+        _refresh_names_in(db, codes, lang)
+    except Exception:
+        db.rollback()
+        _names_requested.difference_update((code, lang) for code in codes)
+        logger.exception("could not refresh scheme names for %s", lang)
+    finally:
+        db.close()
+
+
 @router.post("/voice-search", response_model=VoiceSchemeSearchOut)
 def voice_search_schemes(
     body: VoiceSchemeSearchIn,
+    background_tasks: BackgroundTasks,
     db: Session = Depends(get_db),
 ):
     """
     Public voice/text search. Parses the user's profile, then matches
     published schemes against the parsed eligibility information.
+
+    Names come from the stored translations. A result whose name for
+    body.language is still in English is answered as it is, so the first
+    answer is not held up by the LLM, and is translated after the response;
+    later searches show it in the language.
     """
     parsed = parse_profile(body.text, body.language)
 
@@ -231,6 +279,19 @@ def voice_search_schemes(
         query_embedding,
         limit=body.limit,
     )
+
+    from app.services.lazy_translate import LANG_NAMES
+
+    if body.language in LANG_NAMES:
+        stale = [
+            result.scheme.scheme_code
+            for result in outcome.results
+            if _in_english(((result.scheme.translations or {}).get(body.language) or {}).get("name"))
+            and (result.scheme.scheme_code, body.language) not in _names_requested
+        ]
+        if stale:
+            _names_requested.update((code, body.language) for code in stale)
+            background_tasks.add_task(_refresh_names, stale, body.language)
 
     return VoiceSchemeSearchOut(
         parsed_profile=ParsedVoiceProfile(**parsed),

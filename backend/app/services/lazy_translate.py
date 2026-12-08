@@ -50,7 +50,9 @@ def ensure_translated(db, schemes, lang, fields=("name",), pause=0.0):
         payload = {s.scheme_code: m for s, m in todo}
         prompt = (
             f"Translate every string value of this JSON into {LANG_NAMES[lang]}. Keep all keys exactly as they are. "
-            "Use natural wording for native speakers; keep numbers, Rs/₹ amounts and official scheme names unchanged. "
+            "Use natural wording for native speakers; keep numbers and Rs/₹ amounts unchanged. "
+            f"Write scheme names in the {LANG_NAMES[lang]} script: translate their ordinary words and transliterate "
+            "proper names; a short abbreviation such as PM-KISAN may stay in Latin letters. "
             "Output JSON only.\n" + __import__("json").dumps(payload, ensure_ascii=False)
         )
         try:
