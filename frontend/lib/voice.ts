@@ -41,19 +41,19 @@ export function toVoiceLanguage(uiLang: string): VoiceLanguage {
  * Every UI language the app has text for, in the order the pickers show them.
  * The language pickers on the home page, Simple mode and Full mode all read
  * this one list. To put a language back in the pickers, set `inPicker: true`.
- * Hidden languages keep their translations and their server support.
+ * A language set to `inPicker: false` stays translated and supported, but is not offered.
  */
 export const UI_LANGUAGES: readonly { code: Lang; label: string; inPicker: boolean }[] = [
   { code: "hi-IN", label: "हिंदी", inPicker: true },
   { code: "en-IN", label: "English", inPicker: true },
   { code: "mr-IN", label: "मराठी", inPicker: true },
   { code: "gu-IN", label: "ગુજરાતી", inPicker: true },
-  { code: "ta-IN", label: "தமிழ்", inPicker: false },
-  { code: "te-IN", label: "తెలుగు", inPicker: false },
-  { code: "kn-IN", label: "ಕನ್ನಡ", inPicker: false },
-  { code: "ml-IN", label: "മലയാളം", inPicker: false },
-  { code: "bn-IN", label: "বাংলা", inPicker: false },
-  { code: "pa-IN", label: "ਪੰਜਾਬੀ", inPicker: false },
+  { code: "ta-IN", label: "தமிழ்", inPicker: true },
+  { code: "te-IN", label: "తెలుగు", inPicker: true },
+  { code: "kn-IN", label: "ಕನ್ನಡ", inPicker: true },
+  { code: "ml-IN", label: "മലയാളം", inPicker: true },
+  { code: "bn-IN", label: "বাংলা", inPicker: true },
+  { code: "pa-IN", label: "ਪੰਜਾਬੀ", inPicker: true },
 ]
 
 /** The languages a user can pick. */

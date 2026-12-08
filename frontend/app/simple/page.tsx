@@ -1056,6 +1056,9 @@ const CONFIRM_SECONDS = 3;
 const LOGIN_LABEL: Partial<Record<UiLang, string>> = {
   'hi-IN': 'लॉग इन', 'mr-IN': 'लॉग इन', 'en-IN': 'Log in', 'gu-IN': 'લૉગ ઇન',
 };
+// Languages whose voice reads the greeting, every bot message and the first scheme. The other
+// languages are shown and translated, and say only the line that introduces the results.
+const FULL_VOICE_LANGS = new Set<UiLang>(['hi-IN', 'en-IN', 'mr-IN', 'gu-IN']);
 const MAX_QUERY_LENGTH = 500; // POST /schemes/smart-search takes no more
 const SEARCH_LIMIT = 50; // the most smart-search returns; the list shows them 5, then 10 at a time
 const DETAILS_TO_ASK = ['state', 'occupation', 'age', 'income', 'category'];
@@ -2349,6 +2352,9 @@ export default function SimpleModePage() {
   // whatever was being said, and nothing is said while the page is out of sight.
   const say = useCallback((text: string, options?: { force?: boolean }) => {
     stopSpeaking();
+    // The languages beyond the tested four say only the intro line to the results.
+    const lang = resolveUiLang(selectedLangRef.current);
+    if (!options?.force && !FULL_VOICE_LANGS.has(lang) && text !== botResponses[lang].processing) return;
     if (mountedRef.current && !document.hidden) void speak(text, selectedLangRef.current, options);
   }, []);
 
@@ -2471,8 +2477,21 @@ export default function SimpleModePage() {
   selectedLangRef.current = selectedLang;
 }, [selectedLang]);
 
+  // New messages scroll into view inside the chat only; the page itself never moves. When the results
+  // arrive, the chat shows their start (the intro and first scheme), not the end of a long list.
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    const last = messages[messages.length - 1];
+    const box = messagesEndRef.current?.parentElement;
+    if (!box) return;
+    if (last && (last.type === 'schemes' || last.type === 'prepPrompt')) {
+      const start = box.querySelector<HTMLElement>('[data-results-start]');
+      if (start) {
+        const offset = start.getBoundingClientRect().top - box.getBoundingClientRect().top;
+        box.scrollTo({ top: Math.max(0, box.scrollTop + offset - 120), behavior: 'smooth' }); // 120px: the intro line above
+        return;
+      }
+    }
+    box.scrollTo({ top: box.scrollHeight, behavior: 'smooth' });
   }, [messages]);
 
   useEffect(() => {
@@ -2578,7 +2597,7 @@ export default function SimpleModePage() {
         if (top) addMsg({ type: 'bot', text: botResponses[lang].processing, timestamp: getTime() })
         else say(resultStrings(lang).noMatches) // the list shows this sentence
         addMsg({ type: 'schemes', category, realResults: results, resultsQuery: query, resultsLang: voiceLang, timestamp: getTime() })
-        if (top && mountedRef.current && !document.hidden) void speak(spokenScheme(top, topBenefit, searchLang), searchLang)
+        if (top && FULL_VOICE_LANGS.has(lang) && mountedRef.current && !document.hidden) void speak(spokenScheme(top, topBenefit, searchLang), searchLang)
       }, 1200)
 
       // Shown, not spoken: it would talk over or trail after the scheme.
@@ -2844,7 +2863,7 @@ export default function SimpleModePage() {
   };
 
   return (
-    <div className="h-screen grid grid-cols-1 md:grid-cols-[220px_1fr] bg-[#FAF7F2] min-h-0" style={{ fontFamily: 'var(--font-mukta)' }}>
+    <div className="h-screen overflow-hidden grid grid-cols-1 md:grid-cols-[220px_1fr] bg-[#FAF7F2] min-h-0" style={{ fontFamily: 'var(--font-mukta)' }}>
       <aside className="h-screen min-h-0 bg-[#1A6B3C] hidden md:flex flex-col overflow-hidden">
         <div className="p-4">
           <div className="flex items-center gap-2">
@@ -3071,7 +3090,7 @@ export default function SimpleModePage() {
 
             if (message.type === 'schemes' && message.realResults) {
               return (
-                <div key={message.id} className="self-start w-full">
+                <div key={message.id} className="self-start w-full" data-results-start>
                   <SchemeResults
                     key={`${message.id}-${message.resultsLang ?? ''}`}
                     results={message.realResults}

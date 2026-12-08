@@ -47,7 +47,7 @@ async function search(page: Page, text: string, lang = 'en-IN') {
   await box.press('Enter')
 }
 
-test('48 mocked results: 5, then 10 at a time, in order, with big touch targets', async ({ page }) => {
+test('48 mocked results: 5, then 10 at a time, in order, at the size of the chat', async ({ page }) => {
   await mockApi(page, { intent: 'search', message: null, profile: {}, chips: [] })
   await search(page, 'I am a 40 year old farmer woman from Maharashtra')
 
@@ -64,11 +64,15 @@ test('48 mocked results: 5, then 10 at a time, in order, with big touch targets'
   // no percentages and no "+50" style weights anywhere on the page
   expect(await page.locator('body').innerText()).not.toMatch(/\d\s*%|\+\d{2}\b/)
 
-  // every button in the list is at least 48px tall, and the text is at least 16px
-  const small = await page.getByRole('region').first().locator('button').evaluateAll((els) =>
-    els.filter((e) => e.getBoundingClientRect().height < 47.5 || parseFloat(getComputedStyle(e).fontSize) < 16).length,
+  // the cards use the chat's own type sizes (14px messages, 13px input), not larger
+  const sizes = await page.getByRole('region').first().evaluate((el) =>
+    [...el.querySelectorAll('h2, h3, p, button, span')]
+      .filter((e) => [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent?.trim()))
+      .map((e) => parseFloat(getComputedStyle(e).fontSize)),
   )
-  expect(small).toBe(0)
+  expect(Math.max(...sizes)).toBeLessThanOrEqual(14)
+  const inputSize = await page.getByRole('textbox').first().evaluate((e) => parseFloat(getComputedStyle(e).fontSize))
+  expect(Math.abs(Math.max(...sizes) - inputSize)).toBeLessThanOrEqual(1)
 
   const expected = [15, 25, 35, 45, 48]
   for (const total of expected) {
@@ -129,4 +133,21 @@ test('New search: the greeting is said once, when it is back on screen, and the 
   await page.waitForTimeout(1500)
   expect(spoken(page)).toHaveLength(1)
   expect(spoken(page)[0].text).toContain('Hello! I am Suvidha Assistant.')
+})
+
+for (const code of ['ta', 'te', 'kn', 'ml', 'bn', 'pa']) {
+  test(`aloud (${code}): only the intro line, nothing else`, async ({ page }) => {
+    await mockApi(page, { intent: 'search', message: null, profile: {}, chips: [] })
+    await search(page, 'farmer', `${code}-IN`)
+    await expect(page.getByRole('article')).toHaveCount(5)
+    await page.waitForTimeout(3000)
+    expect(spoken(page).map((x) => x.lang)).toEqual([code])
+    await expect(page.getByText(spoken(page)[0].text, { exact: true })).toBeVisible()
+  })
+}
+
+test('all 10 languages are in the picker', async ({ page }) => {
+  await mockApi(page, { intent: 'search', message: null, profile: {}, chips: [] })
+  await page.goto('/simple')
+  await expect(page.getByRole('combobox').first().locator('option')).toHaveCount(10)
 })

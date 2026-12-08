@@ -71,6 +71,8 @@ export const S = {
     navHelpline: { 'hi-IN': 'हेल्पलाइन', 'mr-IN': 'हेल्पलाइन', 'en-IN': 'Helpline', 'gu-IN': 'હેલ્પલાઇન' } as Str,
     navMain: { 'hi-IN': 'मुख्य', 'mr-IN': 'मुख्य', 'en-IN': 'MAIN', 'gu-IN': 'મુખ્ય' } as Str,
 
+    searching: { 'en-IN': 'Searching…', 'hi-IN': 'खोज रहे हैं…', 'mr-IN': 'शोधत आहे…', 'gu-IN': 'શોધી રહ્યા છીએ…', 'ta-IN': 'தேடுகிறது…', 'te-IN': 'వెతుకుతోంది…', 'kn-IN': 'ಹುಡುಕುತ್ತಿದೆ…', 'ml-IN': 'തിരയുന്നു…', 'bn-IN': 'খোঁজা হচ্ছে…', 'pa-IN': 'ਖੋਜ ਰਿਹਾ ਹੈ…' } as Str,
+    typeQuery: { 'en-IN': 'Type a query above and press Search', 'hi-IN': 'ऊपर अपनी बात लिखें और खोजें दबाएं', 'mr-IN': 'वर तुमची माहिती लिहा आणि शोधा दाबा', 'gu-IN': 'ઉપર તમારી વાત લખો અને શોધો દબાવો', 'ta-IN': 'மேலே உங்கள் தகவலை எழுதி தேடு என்பதை அழுத்தவும்', 'te-IN': 'పైన మీ వివరాలు రాసి వెతకండి నొక్కండి', 'kn-IN': 'ಮೇಲೆ ನಿಮ್ಮ ವಿವರ ಬರೆದು ಹುಡುಕಿ ಒತ್ತಿ', 'ml-IN': 'മുകളിൽ നിങ്ങളുടെ വിവരം എഴുതി തിരയുക അമർത്തുക', 'bn-IN': 'উপরে আপনার কথা লিখে খুঁজুন চাপুন', 'pa-IN': 'ਉੱਪਰ ਆਪਣੀ ਗੱਲ ਲਿਖੋ ਅਤੇ ਖੋਜੋ ਦਬਾਓ' } as Str,
     searchLabel: { 'hi-IN': 'अपनी स्थिति बताएं', 'mr-IN': 'तुमची परिस्थिती सांगा', 'en-IN': 'Describe Your Situation', 'gu-IN': 'તમારી સ્થિતિ જણાવો' } as Str,
     searchPlaceholder: { 'hi-IN': 'मैं 45 साल का किसान हूँ...', 'mr-IN': 'मी 45 वर्षांचा शेतकरी आहे...', 'en-IN': 'I am a 45 year old farmer from Maharashtra...', 'gu-IN': 'હું 45 વર્ષનો ખેડૂત છું...' } as Str,
     searchBtn: { 'hi-IN': 'खोजें', 'mr-IN': 'शोधा', 'en-IN': 'Search', 'gu-IN': 'શોધો' } as Str,
@@ -548,3 +550,19 @@ export const S = {
     helpModalClose: { 'hi-IN': 'बंद करें', 'mr-IN': 'बंद करा', 'en-IN': 'Close', 'ta-IN': 'மூடு', 'te-IN': 'మూసివేయండి', 'kn-IN': 'ಮುಚ್ಚಿ', 'ml-IN': 'അടയ്ക്കുക', 'bn-IN': 'বন্ধ করুন', 'gu-IN': 'બંધ કરો', 'pa-IN': 'ਬੰਦ ਕਰੋ' } as Str,
   },
 }
+
+// Full mode text for the six languages that S.full does not spell out above.
+import { FULL_EXTRA } from './strings-full-extra'
+
+function applyExtraStrings(): void {
+  const full = S.full as unknown as Record<string, Record<string, unknown>>
+  for (const [lang, texts] of Object.entries(FULL_EXTRA)) {
+    for (const [path, text] of Object.entries(texts)) {
+      const [key, sub] = path.split('.')
+      const entry = sub ? (full[key] as Record<string, Record<string, unknown>>)?.[sub] : full[key]
+      if (!entry) continue
+      entry[lang] = typeof entry['en-IN'] === 'function' ? (n: string | number) => text.replace(/\{n\}/g, String(n)) : text
+    }
+  }
+}
+applyExtraStrings()

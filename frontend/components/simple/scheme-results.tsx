@@ -122,20 +122,20 @@ export function SchemeResults({ results, lang, loadBrief, onListen, onPrepare, o
   }, [shown])
 
   if (ordered.length === 0) {
-    return <div className="bg-white rounded-2xl py-3 px-4 shadow text-base text-[#57534E] max-w-[420px]">{s.noMatches}</div>
+    return <div className="bg-white rounded-[4px_18px_18px_18px] py-3 px-4 shadow-[0_1px_2px_rgba(0,0,0,0.12)] text-[14px] leading-[1.65] text-[#1C1917] max-w-[65%]">{s.noMatches}</div>
   }
 
   let lastGroup = ''
   return (
-    <section aria-label={s.listItems} className="w-full max-w-[560px]">
-      <ol ref={listRef} className="flex flex-col gap-3 list-none p-0 m-0">
+    <section aria-label={s.listItems} className="relative w-full max-w-[420px]">
+      <ol ref={listRef} className="flex flex-col gap-2 list-none p-0 m-0">
         {visible.map((m, i) => {
           const group = hasTier ? (factor(m, 'tier') === 'built_for_you' ? 'made' : 'may') : ''
           const heading = group && group !== lastGroup ? (group === 'made' ? s.madeForYou : s.mayApply) : null
           lastGroup = group || lastGroup
           return (
             <li key={m.scheme_id} className="list-none">
-              {heading && <h2 className="text-lg font-bold text-[#1C1917] px-1 pb-2 pt-1">{heading}</h2>}
+              {heading && <h2 className="text-[14px] font-bold text-[#1C1917] px-1 pb-1.5 pt-1">{heading}</h2>}
               <SchemeCard
                 match={m}
                 index={i}
@@ -150,14 +150,14 @@ export function SchemeResults({ results, lang, loadBrief, onListen, onPrepare, o
           )
         })}
       </ol>
-      <p className="text-base text-[#57534E] px-1 pt-3" data-testid="showing">
+      <p className="text-[12px] text-[#57534E] px-1 pt-2" data-testid="showing">
         {fill(s.showing, { n: visible.length, total: ordered.length })}
       </p>
       {remaining > 0 && (
         <button
           type="button"
           onClick={showMore}
-          className="mt-2 w-full min-h-[48px] rounded-xl border-2 border-[#1A6B3C] bg-white text-[#1A6B3C] text-base font-bold px-4 cursor-pointer"
+          className="mt-2 w-full min-h-[40px] rounded-[10px] border-[1.5px] border-[#1A6B3C] bg-white text-[#1A6B3C] text-[13px] font-bold px-4 cursor-pointer"
         >
           {fill(s.showMore, { n: Math.min(PAGE_NEXT, remaining) })}
         </button>
@@ -192,32 +192,32 @@ function SchemeCard({
     <article
       data-index={index}
       tabIndex={-1}
-      className="bg-white rounded-2xl border-2 shadow-[0_4px_14px_rgba(0,0,0,0.10)] p-4 flex flex-col gap-3 outline-none focus-visible:ring-2 focus-visible:ring-[#1A6B3C]"
+      className="bg-white rounded-xl border-[1.5px] shadow-[0_1px_2px_rgba(0,0,0,0.12)] p-3 flex flex-col gap-2 outline-none focus-visible:ring-2 focus-visible:ring-[#1A6B3C]"
       style={{ borderColor: color }}
     >
-      <div className="flex items-start gap-3">
-        <span className="w-10 h-10 rounded-full flex items-center justify-center shrink-0" style={{ backgroundColor: `${color}1A`, color }} aria-hidden="true">
-          <Icon className="w-6 h-6" />
+      <div className="flex items-start gap-2.5">
+        <span className="w-8 h-8 rounded-full flex items-center justify-center shrink-0" style={{ backgroundColor: `${color}1A`, color }} aria-hidden="true">
+          <Icon className="w-4 h-4" />
         </span>
         <div className="min-w-0 flex-1">
-          <h3 className="text-lg font-bold leading-snug text-[#1C1917] break-words">{match.name}</h3>
-          {benefit && <p className="text-base text-[#44403C] leading-snug mt-1">{benefit}</p>}
+          <h3 className="text-[14px] font-bold leading-snug text-[#1C1917] break-words">{match.name}</h3>
+          {benefit && <p className="text-[13px] text-[#44403C] leading-snug mt-0.5">{benefit}</p>}
         </div>
       </div>
 
-      <span className="self-start inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-base font-bold" style={{ color, backgroundColor: `${color}14`, border: `1.5px solid ${color}` }}>
-        <StatusIcon className="w-5 h-5" aria-hidden="true" />
+      <span className="self-start inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[12px] font-bold" style={{ color, backgroundColor: `${color}14`, border: `1.5px solid ${color}` }}>
+        <StatusIcon className="w-3.5 h-3.5" aria-hidden="true" />
         {likely ? s.likely : s.check}
       </span>
 
       {need.length > 0 && (
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-1.5">
           {need.map((x) => (
             <button
               key={x}
               type="button"
               onClick={() => onNeed(x)}
-              className="min-h-[48px] rounded-full border-2 border-dashed border-[#B45309] bg-[#FFFBEB] text-[#92400E] text-base font-semibold px-4 cursor-pointer"
+              className="min-h-[34px] rounded-full border-[1.5px] border-dashed border-[#B45309] bg-[#FFFBEB] text-[#92400E] text-[12px] font-semibold px-3 cursor-pointer"
             >
               {fill(s.weNeed, { x })}
             </button>
@@ -225,14 +225,14 @@ function SchemeCard({
         </div>
       )}
 
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap gap-1.5">
         <ActionButton onClick={() => onListen(spokenScheme(match, brief?.benefit, lang, reason))} icon={Volume2} label={s.listen} />
         <ActionButton onClick={() => setOpen((v) => !v)} icon={ChevronDown} label={open ? s.hide : s.details} expanded={open} controls={panelId} />
         <ActionButton onClick={() => onPrepare(match)} icon={ClipboardCheck} label={s.prepare} primary />
       </div>
 
       {open && (
-        <div id={panelId} className="border-t border-[#E7E0D8] pt-3 flex flex-col gap-2 text-base text-[#292524] leading-snug">
+        <div id={panelId} className="border-t border-[#E7E0D8] pt-2 flex flex-col gap-1.5 text-[13px] text-[#292524] leading-snug">
           {reason && (
             <div>
               <p className="font-bold">{s.why}</p>
@@ -260,11 +260,11 @@ function ActionButton({
       onClick={onClick}
       aria-expanded={expanded}
       aria-controls={expanded ? controls : undefined}
-      className={`flex-1 min-w-[96px] min-h-[48px] inline-flex items-center justify-center gap-2 rounded-xl text-base font-bold px-3 cursor-pointer border-2 ${
+      className={`flex-1 min-w-0 min-h-[36px] inline-flex items-center justify-center gap-1 rounded-[9px] text-[13px] font-bold px-1.5 cursor-pointer whitespace-nowrap border-[1.5px] ${
         primary ? 'bg-[#1A6B3C] text-white border-[#1A6B3C]' : 'bg-white text-[#1A6B3C] border-[#1A6B3C]'
       }`}
     >
-      <IconC className="w-5 h-5 shrink-0" aria-hidden="true" />
+      <IconC className="w-4 h-4 shrink-0" aria-hidden="true" />
       <span>{label}</span>
     </button>
   )

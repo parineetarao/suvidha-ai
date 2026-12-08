@@ -1,5 +1,6 @@
 'use client'
 
+import { toPoints } from '@/lib/points'
 import React, { Suspense, useState, useEffect, useCallback, useRef } from 'react'
 import Image from 'next/image'
 import Link from 'next/link'
@@ -138,10 +139,23 @@ function getSchemeRejectionRisks(scheme: SchemeItem, lang: Lang): { risk: string
   if (lang === 'hi-IN') return scheme.rejectionRisksHindi
   return scheme.rejectionRisks
 }
+// The fallback step for a scheme that has no steps of its own: one line per way of applying.
+const APPLY_VIA: Record<Lang, (mode: string) => string> = {
+  'en-IN': (m) => `Apply via ${m}`,
+  'hi-IN': (m) => `${m} के ज़रिए आवेदन करें`,
+  'mr-IN': (m) => `${m} मार्गे अर्ज करा`,
+  'gu-IN': (m) => `${m} દ્વારા અરજી કરો`,
+  'ta-IN': (m) => `${m} மூலம் விண்ணப்பிக்கவும்`,
+  'te-IN': (m) => `${m} ద్వారా దరఖాస్తు చేయండి`,
+  'kn-IN': (m) => `${m} ಮೂಲಕ ಅರ್ಜಿ ಸಲ್ಲಿಸಿ`,
+  'ml-IN': (m) => `${m} വഴി അപേക്ഷിക്കുക`,
+  'bn-IN': (m) => `${m} এর মাধ্যমে আবেদন করুন`,
+  'pa-IN': (m) => `${m} ਰਾਹੀਂ ਅਰਜ਼ੀ ਦਿਓ`,
+}
 function getSchemeStepTexts(scheme: SchemeItem, lang: Lang): string[] {
   if (lang === 'mr-IN') return scheme.stepsMr
   if (lang === 'hi-IN') return scheme.stepsHindi
-  return scheme.steps.map(s => s.text)
+  return scheme.steps.map((s) => (s.mode && s.text.startsWith('Apply via ') ? APPLY_VIA[lang](s.text.slice(10)) : s.text))
 }
 function getSchemeDocuments(scheme: SchemeItem, lang: Lang): string[] {
   if (lang === 'mr-IN') return scheme.documentsMr
@@ -511,6 +525,8 @@ function FullModePageContent() {
   const [detailLoading, setDetailLoading] = useState(false)
   const [detailError, setDetailError] = useState<string | null>(null)
   const [compareLoading, setCompareLoading] = useState(false)
+  // The full text of each compared scheme (in the chosen language), for the bulleted rows.
+  const [compareRaw, setCompareRaw] = useState<Record<string, ApiSchemeDetail>>({})
   const [compareError, setCompareError] = useState<string | null>(null)
   const [checkedDocs, setCheckedDocs] = useState<Record<number, boolean>>({})
   const [referenceNumber, setReferenceNumber] = useState('')
@@ -947,6 +963,7 @@ function FullModePageContent() {
     apiCompareSchemes(compareIds, toApiLanguage(lang))
       .then(details => {
         if (cancelled) return
+        setCompareRaw(Object.fromEntries(details.map((d) => [d.scheme_code, d])))
         setCompareList(details.map((d, i) => {
           const hit = results.find(r => r.schemeId === d.scheme_code)
           return withName(detailToSchemeItem(d, i, hit?.matchScore ?? 0, hit?.reasons ?? [], hit?.warning ? [hit.warning] : []), d.name)
@@ -1507,10 +1524,10 @@ Place: ${profileData.state}`
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
                   <div style={{ fontSize: '11px', color: '#78716C' }}>
                     {searchLoading
-                      ? 'Searching…'
+                      ? g(S.full.searching, lang)
                       : hasSearched
                         ? gf(S.full.schemesFound, lang, results.length)
-                        : 'Type a query above and press Search'}
+                        : g(S.full.typeQuery, lang)}
                   </div>
                   <div style={{ display: 'flex', gap: '4px' }}>
                     {/* Results arrive best match first. The second button lists the starred schemes. */}
@@ -2046,50 +2063,30 @@ Place: ${profileData.state}`
                     </div>
                   ))}
 
-                  {/* Benefit Amount Row */}
-                  <div style={{ background: '#F4F1EC', padding: '12px', fontSize: '10px', fontWeight: 700, color: '#57534E' }}>
-                    {g(S.full.cmpBenefit, lang)}
-                  </div>
-                  {compareList.map(scheme => (
-                    <div key={scheme.id} style={{ background: 'white', padding: '12px', textAlign: 'center' }}>
-                      <div style={{ fontSize: '12px', fontWeight: 700, color: '#1C1917', fontFamily: 'Georgia, serif' }}>
-                        {scheme.amount}
-                      </div>
-                      <div style={{ fontSize: '8px', color: '#A8A29E' }}>
-                        {getSchemeUnit(scheme, lang)}
-                      </div>
-                    </div>
-                  ))}
-
-                  {/* How to Apply Row */}
-                  <div style={{ background: '#F4F1EC', padding: '12px', fontSize: '10px', fontWeight: 700, color: '#57534E' }}>
-                    {g(S.full.cmpHowApply, lang)}
-                  </div>
-                  {compareList.map(scheme => (
-                    <div key={scheme.id} style={{ background: 'white', padding: '12px' }}>
-                      <div style={{ display: 'flex', gap: '2px', flexWrap: 'wrap', justifyContent: 'center' }}>
-                        {scheme.applicationModes.map(mode => (
-                          <span key={mode} style={{
-                            fontSize: '8px', fontWeight: 700, padding: '2px 6px', borderRadius: '99px',
-                            background: '#F4F1EC', color: '#78716C'
-                          }}>
-                            {mode}
-                          </span>
-                        ))}
-                      </div>
-                    </div>
-                  ))}
-
-                  {/* Documents Row */}
-                  <div style={{ background: '#F4F1EC', padding: '12px', fontSize: '10px', fontWeight: 700, color: '#57534E' }}>
-                    {g(S.full.cmpDocuments, lang)}
-                  </div>
-                  {compareList.map(scheme => (
-                    <div key={scheme.id} style={{ background: 'white', padding: '12px', textAlign: 'center' }}>
-                      <div style={{ fontSize: '10px', color: '#1C1917' }}>
-                        {gf(S.full.cmpDocsCount, lang, scheme.documents.length)}
-                      </div>
-                    </div>
+                  {/* Text rows: every cell is a list of short points. */}
+                  {([
+                    { label: g(S.full.cmpBenefit, lang), points: (sc: SchemeItem) => toPoints(compareRaw[sc.schemeId]?.benefits ?? sc.amount) },
+                    { label: g(S.full.cmpHowApply, lang), points: (sc: SchemeItem) => sc.applicationModes },
+                    { label: g(S.full.cmpDocuments, lang), points: (sc: SchemeItem) => compareRaw[sc.schemeId]?.documents_required ?? [] },
+                    { label: g(S.full.rejectionRisks, lang), points: (sc: SchemeItem) => (sc.rejectionRisks ?? []).map((r) => r.risk) },
+                  ]).map((row) => (
+                    <React.Fragment key={row.label}>
+                      <div style={{ background: '#F4F1EC', padding: '12px', fontSize: '10px', fontWeight: 700, color: '#57534E' }}>{row.label}</div>
+                      {compareList.map((scheme) => {
+                        const points = row.points(scheme)
+                        return (
+                          <div key={scheme.id} style={{ background: 'white', padding: '12px' }}>
+                            {points.length === 0 ? (
+                              <span style={{ fontSize: '10px', color: '#A8A29E' }}>—</span>
+                            ) : (
+                              <ul style={{ margin: 0, paddingLeft: '14px', fontSize: '10px', lineHeight: 1.5, color: '#1C1917', textAlign: 'left' }}>
+                                {points.map((p) => <li key={p} style={{ marginBottom: '3px' }}>{p}</li>)}
+                              </ul>
+                            )}
+                          </div>
+                        )
+                      })}
+                    </React.Fragment>
                   ))}
 
                   {/* Action Row */}
