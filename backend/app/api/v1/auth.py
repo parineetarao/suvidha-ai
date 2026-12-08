@@ -45,7 +45,10 @@ def _set_refresh_cookie(response: Response, raw_refresh_token: str) -> None:
         value=raw_refresh_token,
         httponly=True,   # JavaScript on the frontend can never read this
         secure=True,      # only ever sent over HTTPS
-        samesite="strict",  # never attached to a cross-site request — blocks CSRF on this cookie
+        # "strict" never attaches the cookie to a cross-site request (blocks CSRF on it). Set
+        # REFRESH_COOKIE_SAMESITE=none only when the frontend and API are on different domains;
+        # CORS then allows only CORS_ORIGINS, and "none" requires secure=True (kept above).
+        samesite=settings.refresh_cookie_samesite,
         max_age=settings.jwt_refresh_ttl_days * 24 * 60 * 60,
         path=_REFRESH_COOKIE_PATH,
     )
@@ -126,5 +129,8 @@ async def logout(
     if refresh_token is not None:
         auth_service.logout(db, refresh_token)
 
-    response.delete_cookie(_REFRESH_COOKIE_NAME, path=_REFRESH_COOKIE_PATH)
+    response.delete_cookie(
+        _REFRESH_COOKIE_NAME, path=_REFRESH_COOKIE_PATH,
+        secure=True, httponly=True, samesite=settings.refresh_cookie_samesite,
+    )
     return None
