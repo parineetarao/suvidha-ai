@@ -138,6 +138,21 @@ class SchemeSearchIn(BaseModel):
     limit: int = Field(default=10, ge=1, le=50)
 
 
+class MissingFact(BaseModel):
+    key: str  # age, state, category, income, ... (see app/services/refine.py)
+    label: str  # in the request's language
+    schemes: int  # how many of the current results depend on it
+
+
+class SchemeRefineOut(BaseModel):
+    """POST /schemes/refine: what to add to the query to narrow its smart-search results."""
+
+    mode: Literal["vague", "specific", "needs_details"]
+    total: int  # results the query returns now
+    hint: str | None = None  # one sentence introducing the facts, in the request's language
+    facts: list[MissingFact] = Field(default_factory=list)
+
+
 class SchemeMatchIn(BaseModel):
     query: str | None = Field(default=None, max_length=500)
     language: LanguageCode = "en"

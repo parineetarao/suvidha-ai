@@ -99,8 +99,12 @@ def hybrid_search(db: Session, query: str, language: str = "en", limit: int = 10
     function stays DB/ML-focused and doesn't know about HTTP or Pydantic.
     """
     stmt = select(Scheme).where(Scheme.is_published.is_(True))
-    all_schemes = list(db.scalars(stmt).all())
+    return rank_schemes(list(db.scalars(stmt).all()), query)[:limit]
 
+
+def rank_schemes(all_schemes, query: str) -> list[dict]:
+    """Scores every given scheme against the query, best first. Needs no database, so smart search can pass
+    its in-memory catalogue (see scheme_catalog)."""
     if not all_schemes:
         return []
 
@@ -146,4 +150,4 @@ def hybrid_search(db: Session, query: str, language: str = "en", limit: int = 10
         })
 
     results.sort(key=lambda r: r["score"], reverse=True)
-    return results[:limit]
+    return results

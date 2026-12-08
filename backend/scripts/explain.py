@@ -19,8 +19,7 @@ from app.db.session import SessionLocal  # noqa: E402
 from app.models.scheme import Scheme  # noqa: E402
 from app.services.candidate_filter import scheme_state_scope  # noqa: E402
 from app.services.embedding_service import embedding_service  # noqa: E402
-from app.services.match_spec import normalize_profile  # noqa: E402
-from app.services.query_understanding import has_cached_profile  # noqa: E402
+from app.services.match_spec import audience_fit, normalize_profile  # noqa: E402
 from app.services.search_decision import run_search  # noqa: E402
 
 
@@ -46,13 +45,15 @@ def explain_scheme(run, s):
     show("match_spec", compact(rules.get("match_spec") or {}))
     show("state scope", sorted(scheme_state_scope(s)) or "nationwide or unknown")
     show("evaluate", d.ev if d.ev is not None else "not reached: an earlier gate decided")
-    print(f"semantic rank: {d.rank} of {run.ctx.n_ranked} | topic hit: {d.topic_hit} | plausible: {d.plausible} "
+    if rules.get("match_spec"):
+        show("audience_fit", audience_fit(rules["match_spec"], run.ctx.prof)._asdict())
+    print(f"semantic rank: {d.rank} of {run.ctx.n_ranked} | topic hit: {d.topic_hit} | life stage hit: {d.stage_hit} "
           f"| featured: {bool(rules.get('featured'))}")
     if d.included:
         pos = positions[s.scheme_code]
         cut = "" if pos <= len(run.final) else " - CUT by SMART_SEARCH_MAX, not returned"
         print(f"INCLUDED by gate '{d.gate}': {d.reason}\nposition {pos} of {len(run.ranked)}{cut} "
-              f"(sort key {d.key}, confidence {d.conf})")
+              f"(tier {d.tier}, confidence {d.conf})")
     else:
         print(f"LEFT OUT by gate '{d.gate}': {d.reason}")
 
@@ -70,15 +71,14 @@ def main():
     db = SessionLocal()
     try:
         run = run_search(db, args.query, args.lang)
-        if not has_cached_profile(args.query):
-            print("WARNING: no profile could be extracted (LLM unavailable?); the results below use an empty one")
+        if run.profile["source"] == "rules":
+            print("NOTE: the profile was read by rules, not by the LLM (switched off, unavailable, or nothing to read)")
         show("profile", compact(run.profile))
         show("normalized", compact(normalize_profile(run.profile)))
         if run.needs_details:
             print("needs_details: nothing to search for in this message, so the API returns no schemes")
             return
-        print(f"facts: {run.ctx.n_facts} | specific: {run.ctx.specific} | topics after expansion: "
-              f"{sorted(run.ctx.topics)}")
+        print(run.log_line())
         show("gates", dict(Counter(d.gate for d in run.decisions.values()).most_common()))
         print(f"returned: {len(run.final)}")
         for code in args.codes:

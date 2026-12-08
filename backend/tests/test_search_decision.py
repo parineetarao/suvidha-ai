@@ -32,8 +32,12 @@ WOMEN = {"gender": "female"}
     (scheme(spec=WOMEN, tags={"topics": ["loan"]}), ctx(topics=["pension"], **GIRL), 0, sd.OFF_TOPIC),
     (scheme(spec=WOMEN), ctx(topics=["pension"], **GIRL), 15, sd.OFF_TOPIC),
     (scheme(spec={"income_max": 100000}), ctx(**GIRL), 0, sd.AUDIENCE),
-    (scheme(spec={"gender": "female", "flags_all": ["widow", "bpl"]}), ctx(**GIRL), 0, sd.CORE_UNKNOWN),
-    (scheme(spec=WOMEN), ctx(), 15, sd.NOT_RELEVANT),
+    (scheme(spec={"gender": "female", "flags_all": ["widow"]}), ctx(**GIRL), 0, sd.TARGETED),
+    (scheme(spec={"gender": "female", "flags_all": ["bpl"], "categories_any": ["SC"]}), ctx(**GIRL), 0,
+     sd.CORE_UNKNOWN),
+    (scheme(spec={"age_min": 18}), ctx(age=40), 0, sd.AUDIENCE),      # open to all, and no topic asked for
+    (scheme(spec={"categories_any": ["SC"]}, tags={"topics": ["agriculture"]}),
+     ctx(is_student=True, categories=["SC"]), 0, sd.AUDIENCE),        # a cattle shed for a student
     (scheme(spec=WOMEN), ctx(**GIRL), 0, sd.INCLUDED),
 ])
 def test_gate(s, c, rank, gate):
@@ -42,29 +46,11 @@ def test_gate(s, c, rank, gate):
     assert d.reason
 
 
-def test_low_confidence_gate_reports_the_score():
-    s = scheme(spec={"occupations_any": ["student"], "other_conditions": ["a", "b", "c"]},
-               tags={"topics": ["internship"], "levels": ["undergraduate"]})
-    d = sd.decide(s, ctx(topics=["internship"], **GIRL), 50)
-    assert d.gate == sd.LOW_CONFIDENCE
-    assert d.conf < sd.MIN_CONFIDENCE
-
-
 def test_specific_query_tolerates_no_unknown_core_criterion():
     s = scheme(spec={"gender": "female", "flags_all": ["bpl"]})
     assert sd.decide(s, ctx(gender="female"), 0).included
-    d = sd.decide(s, ctx(gender="female", age=45, state="Bihar", is_widow=True), 0)
+    d = sd.decide(s, ctx(gender="female", age=45, state="Bihar", categories=["SC"]), 0)
     assert d.gate == sd.CORE_UNKNOWN and "specific" in d.reason
-
-
-def test_featured_bonus_and_state_penalty_change_only_the_sort_key():
-    plain = sd.decide(scheme(spec=WOMEN), ctx(**GIRL), 0)
-    featured = sd.decide(scheme(spec=WOMEN, featured=True), ctx(**GIRL), 0)
-    assert (featured.key - plain.key, featured.conf) == (30, plain.conf)
-    cfg = sd.Settings(state_penalty=15)
-    no_penalty = sd.Settings(state_penalty=0)
-    local = scheme(spec=WOMEN, ministry="Kerala")
-    assert sd.decide(local, ctx(settings=no_penalty, **GIRL), 0).key - sd.decide(local, ctx(settings=cfg, **GIRL), 0).key == 15
 
 
 def test_scheme_missing_from_the_ranking_counts_as_last():

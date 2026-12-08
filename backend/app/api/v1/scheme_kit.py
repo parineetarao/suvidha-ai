@@ -266,7 +266,8 @@ def readiness(code: str, body: ReadinessIn, db: Session = Depends(get_db)):
     spec = _spec(s)
     prof = normalize_profile(_matcher_profile(body.profile))
     ev = evaluate(spec, prof, scheme_state_scope(s)) if spec else dict(_BLANK_EV)
-    unknown = list(dict.fromkeys(ev["core_unknown"] + ev["sec_unknown"]))
+    unknown = [u for u in dict.fromkeys(ev["core_unknown"] + ev["sec_unknown"])
+               if u not in ev.get("group_labels", ())]      # no profile field for these; the declarations ask
 
     scores = {}
     for d in kit["documents"]:
@@ -323,11 +324,13 @@ class UnderstandIn(BaseModel):
 
 @router.post("/understand")
 def understand(body: UnderstandIn, db: Session = Depends(get_db)):
-    from app.services.intent import NEEDS_DETAILS_EN, query_needs_details
-    from app.services.query_understanding import extract_profile_from_query
+    from app.services.intent import NEEDS_DETAILS_EN
+    from app.services.scheme_catalog import published_schemes
+    from app.services.search_decision import understand_query
     lang = _lang(body.language)
-    p = extract_profile_from_query(body.query)
-    if query_needs_details(db, body.query, lang, p):
+    u = understand_query(published_schemes(db), body.query, lang)
+    p = u.profile
+    if u.needs_details:
         return {"intent": "needs_details",
                 "message": translate_texts([NEEDS_DETAILS_EN], lang)[0],
                 "profile": {}, "chips": []}
@@ -353,24 +356,4 @@ def understand(body: UnderstandIn, db: Session = Depends(get_db)):
         add("disability", f"{p['disability_percentage']}%", False)
     it = iter(translate_texts([v for _, v, tr in raw if tr], lang))
     chips = [{"key": k, "value": next(it) if tr else v} for k, v, tr in raw]
-    spec = _spec(s)
-    rules = {
-        "min_age": spec.get("age_min"), "max_age": spec.get("age_max"),
-        "states": spec.get("states") or [], "income_max": spec.get("income_max"),
-        "categories": spec.get("categories_any") or [], "occupations": spec.get("occupations_any") or [],
-        "gender": spec.get("gender"),
-        "disability": True if "disabled" in (spec.get("flags_all") or []) else None,
-    }
-    return {
-        "id": str(s.id), "scheme_code": s.scheme_code, "language": lang, "is_published": True,
-        "name": _pick(s, lang, "name"), "ministry": s.ministry, "category": s.category,
-        "description": _pick(s, lang, "description"), "benefits": _pick(s, lang, "benefits"),
-        "eligibility_text": _pick(s, lang, "eligibility_text"), "warning": _pick(s, lang, "warning"),
-        "eligibility_rules": rules, "last_verified_at": None,
-        "documents_required": list(s.documents_required or []),   # raw, as before (the readiness check maps these)
-        "documents_localized": docs, "steps": steps,
-        "faqs": [{"question": q, "answer": a} for q, a in zip(qs, ans)],
-        "rejection_risks": s.rejection_risks or [], "application_modes": s.application_modes or [],
-        "application_url": s.application_url, "source_url": s.source_url,
-        "available_languages": sorted((s.translations or {}).keys()),
-    }
+    return {"intent": "search", "message": None, "profile": p, "chips": chips}

@@ -3,10 +3,14 @@ One place that talks to LLM providers. Groq, Gemini and Cerebras all expose an
 OpenAI-compatible /chat/completions endpoint, so plain httpx is enough.
 Providers are tried in the order given by LLM_PROVIDERS (e.g. "gemini,groq");
 one is used only if its key (and model) are set.
+
+Temporary failures (429, 5xx, timeouts) are retried with exponentially growing pauses. LLM_DISABLED=1 makes every
+call fail at once, so the app runs on rules and stored translations only.
 """
 import json
 import logging
 import os
+import random
 import time
 
 import httpx
@@ -45,40 +49,83 @@ def _chain():
     return chain
 
 
-def chat_json(prompt: str, timeout: float = 60.0) -> str:
-    """Returns the model's raw text reply. Raises LLMError if every provider fails."""
+COOLDOWN = 30.0          # seconds
+_down_until = 0.0
+
+
+def disabled():
+    return os.environ.get("LLM_DISABLED", "").strip().lower() in ("1", "true", "yes", "on")
+
+
+def cooling_down():
+    """True shortly after every provider failed for a user request."""
+    return time.monotonic() < _down_until
+
+
+def _temporary(status):
+    return status in (0, -1, 408, 429) or status >= 500      # 0: no answer, -1: unreadable answer
+
+
+def _ask(name, url, key, model, prompt, timeout):
+    """(status, reply, seconds the provider asks us to wait)"""
+    try:
+        r = httpx.post(
+            url,
+            headers={"Authorization": f"Bearer {key}"},
+            json={"model": model, "messages": [{"role": "user", "content": prompt}], "temperature": 0},
+            timeout=timeout,
+        )
+    except httpx.HTTPError as exc:
+        logger.warning("%s request failed: %s", name, type(exc).__name__)
+        return 0, None, 0.0
+    if r.status_code != 200:
+        logger.warning("%s returned %s: %s", name, r.status_code, r.text[:200])
+        wait = r.headers.get("retry-after", "")
+        return r.status_code, None, float(wait) if wait.replace(".", "", 1).isdigit() else 0.0
+    try:
+        return 200, r.json()["choices"][0]["message"]["content"] or "", 0.0
+    except (KeyError, IndexError, TypeError, ValueError):
+        logger.warning("%s returned an unreadable body", name)
+        return -1, None, 0.0
+
+
+def chat_json(prompt: str, timeout: float = 60.0, *, attempts: int = 3, pause: float = 2.0,
+              deadline: float | None = None, interactive: bool = False) -> str:
+    """Returns the model's raw text reply. Raises LLMError if every provider fails.
+
+    attempts: rounds over all providers; the pause between rounds doubles each time (with some jitter).
+    deadline: seconds after which no further request is started, for callers with a user waiting.
+    interactive: after a complete failure, further interactive calls fail at once for COOLDOWN seconds, so one
+    outage costs the user one wait and not one per call, and an exhausted quota is not hammered."""
+    global _down_until
+    if disabled():
+        raise LLMError("LLM switched off (LLM_DISABLED)")
+    if interactive and cooling_down():
+        raise LLMError("All providers failed a moment ago; not asking again yet")
     chain = _chain()
     if not chain:
         raise LLMError("No LLM provider configured (check LLM_PROVIDERS and the API keys)")
-    statuses = []
-    for round_no in range(2):
-        saw_429 = False
-        for name, url, key, model in chain:
-            try:
-                r = httpx.post(
-                    url,
-                    headers={"Authorization": f"Bearer {key}"},
-                    json={"model": model, "messages": [{"role": "user", "content": prompt}], "temperature": 0},
-                    timeout=timeout,
-                )
-            except httpx.HTTPError as exc:
-                logger.warning("%s request failed: %s", name, exc)
-                statuses.append(0)
-                continue
-            if r.status_code == 200:
-                try:
-                    return r.json()["choices"][0]["message"]["content"] or ""
-                except (KeyError, IndexError, ValueError):
-                    logger.warning("%s returned an unreadable body", name)
-                    statuses.append(-1)
-                    continue
-            statuses.append(r.status_code)
-            saw_429 = saw_429 or r.status_code == 429
-            logger.warning("%s returned %s: %s", name, r.status_code, r.text[:200])
-        if saw_429 and round_no == 0:
-            time.sleep(8)
-            continue
-        break
+    start, statuses = time.monotonic(), []
+    for n in range(attempts):
+        retry, wait = [], 0.0
+        for provider in chain:
+            left = timeout if deadline is None else min(timeout, deadline - (time.monotonic() - start))
+            if left <= 0:
+                break
+            status, reply, asked = _ask(*provider, prompt, left)
+            if status == 200:
+                return reply
+            statuses.append(status)
+            if _temporary(status):
+                retry.append(provider)
+                wait = min(wait, asked) if len(retry) > 1 else asked
+        chain = retry                        # a bad key or model does not get better by waiting
+        wait = max(wait, pause * 2 ** n * random.uniform(0.8, 1.2))
+        if not chain or n == attempts - 1 or (deadline is not None and time.monotonic() - start + wait >= deadline):
+            break
+        time.sleep(min(wait, 60.0))
+    if interactive:
+        _down_until = time.monotonic() + COOLDOWN
     raise LLMError(f"All providers failed (statuses={statuses})", statuses)
 
 

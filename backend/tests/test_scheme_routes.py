@@ -26,6 +26,7 @@ def handler(method, path):
     ("POST", f"{S}/mmlby/readiness", "readiness"),
     ("POST", f"{S}/understand", "understand"),
     ("POST", f"{S}/smart-search", "smart_search_schemes"),
+    ("POST", f"{S}/refine", "refine_search"),
 ])
 def test_request_reaches_its_own_handler(method, path, name):
     assert handler(method, path) == name

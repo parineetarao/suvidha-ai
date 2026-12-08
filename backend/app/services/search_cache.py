@@ -15,7 +15,8 @@ from pathlib import Path
 from dotenv import load_dotenv
 
 from app.core import cache
-from app.services.match_spec import TAGS_VERSION
+from app.services import llm_client
+from app.services.vocab import TAGS_VERSION
 
 load_dotenv()     # never overrides variables that are already set
 
@@ -50,4 +51,5 @@ def enabled():
 
 def result_key(payload):
     tuning = {k: v for k, v in os.environ.items() if k.startswith("SMART_SEARCH_") and k != SWITCH}
-    return cache.make_key(f"smart_search:{version_stamp()}", {"body": payload, "tuning": tuning})
+    return cache.make_key(f"smart_search:{version_stamp()}", {"body": payload, "tuning": tuning,
+                                                                      "llm": not llm_client.disabled()})

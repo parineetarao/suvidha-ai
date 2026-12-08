@@ -52,3 +52,10 @@ profile_cache.json
 famous_slugs_resolved.txt
 *.dump
 schemes_dump.sql
+
+profile_cache.json
+*.backup
+*.bak
+*.dump
+schemes_dump.sql
+famous_slugs_resolved.txt

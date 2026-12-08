@@ -10,7 +10,9 @@ from collections import Counter
 import app.db.base  # noqa: F401
 from app.db.session import SessionLocal
 from app.models.scheme import Scheme
-from app.services.match_spec import FIELDS, LEVELS, TOPICS, has_basis
+from app.services.match_spec import has_basis, target_gender
+from app.services.vocab import (CONDITIONS, FIELDS, GENDERS, HOUSEHOLD_NEEDS, LEVELS, SPECIAL_GROUPS, TAGS_VERSION,
+                                TOPICS)
 
 PRESENCE = [
     ("gender", lambda m: m.get("gender")),
@@ -25,7 +27,7 @@ PRESENCE = [
 ]
 # word in the scheme name -> what its spec should then contain
 NAME_RULES = [
-    ("gender=female", r"\b(?:girl|wom[ae]n|mahila|ladki|kanya|beti)", lambda m: m.get("gender") == "female"),
+    ("gender=female", r"\b(?:girl|wom[ae]n|mahila|ladki|kanya|beti)", lambda m: target_gender(m) == "female"),
     ("flag widow", r"\bwidow", lambda m: "widow" in (m.get("flags_all") or [])),
     ("flag senior_citizen or age_min>=55", r"\bsenior",
      lambda m: "senior_citizen" in (m.get("flags_all") or []) or (m.get("age_min") or 0) >= 55),
@@ -49,7 +51,7 @@ def name_mismatches(schemes):
 def print_counts(title, counter, vocab):
     print(f"\n{title}")
     for k in sorted(vocab, key=lambda k: -counter[k]):
-        print(f"  {k:18} {counter[k]}")
+        print(f"  {k:27} {counter[k]}")
 
 
 def report(schemes):
@@ -62,13 +64,15 @@ def report(schemes):
     print(f"published schemes: {n}")
     line("match_spec", sum(bool(m) for m in specs))
     line("usable eligibility", sum(has_basis(m) for m in specs))
-    line("tags_v", sum(bool(m.get("tags_v")) for m in specs))
+    line(f"tags_v={TAGS_VERSION}", sum(m.get("tags_v") == TAGS_VERSION for m in specs))
     for label, has in PRESENCE:
         line(label, sum(bool(has(m)) for m in specs))
     line("no eligibility_text", sum(not (s.eligibility_text or "").strip() for s in schemes))
-    for key, vocab in (("topics", TOPICS), ("levels", LEVELS), ("fields", FIELDS)):
+    print_counts("target gender", Counter(target_gender(m) for m in specs), GENDERS)
+    for key, vocab in (("topics", TOPICS), ("levels", LEVELS), ("fields", FIELDS), ("special_groups", SPECIAL_GROUPS),
+                       ("conditions", CONDITIONS), ("household_needs", HOUSEHOLD_NEEDS)):
         print_counts(key, Counter(v for m in specs for v in m.get(key) or []), vocab)
-        print(f"  {'(none)':18} {sum(not m.get(key) for m in specs)}")
+        print(f"  {'(none)':27} {sum(not m.get(key) for m in specs)}")
 
     conditions = Counter(" ".join(o.lower().split()).rstrip(".") for m in specs for o in m.get("other_conditions") or [])
     print(f"\n40 most frequent other_conditions ({len(conditions)} distinct)")

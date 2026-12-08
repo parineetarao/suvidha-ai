@@ -34,6 +34,12 @@ def test_cases_are_well_formed():
             assert isinstance(field, tuple), c.query      # ("x") instead of ("x",) would be read letter by letter
         assert not {x for e in c.must_include for x in any_of(e)} & set(c.must_exclude), c.query
         assert c.why or not c.needs_human_review, c.query
+    for mode in ("vague", "specific"):
+        assert sum(c.mode == mode for c in CASES) >= 20
+
+
+def test_check_compares_the_mode_only_when_the_case_names_one():
+    assert check(Case("p", "q", mode="vague"), [], [], "specific") and not check(Case("p", "q"), [], [], "specific")
 
 
 def test_name_mismatch_matches_word_starts_only():

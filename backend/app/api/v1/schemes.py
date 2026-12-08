@@ -15,7 +15,6 @@ authentication dependency is wired up.
 """
 
 import logging
-from collections import Counter
 
 import numpy as np
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -28,6 +27,7 @@ from app.db.session import get_db
 from app.models.scheme import Scheme
 from app.schemas.scheme import (
     MatchReason as MatchReasonOut,
+    MissingFact,
     PaginatedSchemes,
     ParsedVoiceProfile,
     SchemeComparison,
@@ -36,6 +36,7 @@ from app.schemas.scheme import (
     SchemeMatch,
     SchemeMatchIn,
     SchemeOut,
+    SchemeRefineOut,
     SchemeSearchIn,
     VoiceSchemeSearchIn,
     VoiceSchemeSearchOut,
@@ -294,6 +295,9 @@ def smart_search_schemes(body: SchemeSearchIn, db: Session = Depends(get_db)):
     before the session touches the DB, so it uses no connection. Results
     depend only on the request body, never on the user. Keys carry a code
     stamp and SMART_SEARCH_CACHE=0 bypasses the cache (see search_cache)."""
+    from app.services import llm_client
+    from app.services.query_understanding import is_fallback
+
     if not search_cache.enabled():
         return _smart_search_uncached(body, db)
     key = search_cache.result_key(body.model_dump())
@@ -301,27 +305,26 @@ def smart_search_schemes(body: SchemeSearchIn, db: Session = Depends(get_db)):
     if hit is not None:
         return _smart_search_results.validate_json(hit)
     results = _smart_search_uncached(body, db)
-    if results:  # don't pin an empty answer that may come from a transient LLM failure
+    # Don't pin what a passing LLM failure produced: an empty answer, a rules-only profile or untranslated text
+    if results and not is_fallback(body.query) and not llm_client.cooling_down():
         cache.set_bytes(key, _smart_search_results.dump_json(results), SMART_SEARCH_CACHE_TTL)
     return results
+
+
+def _versions_note(n):
+    return f"Other states have their own version of this scheme ({n} more). Add your state to see yours."
 
 
 def _smart_search_uncached(body: SchemeSearchIn, db: Session) -> list[SchemeMatch]:
     from app.services.lazy_translate import ensure_translated, translate_texts
     from app.services.match_spec import explain_parts, status_of
-    from app.services.search_decision import (AUDIENCE, CORE_UNKNOWN, EXCLUDED, NOT_RELEVANT, OFF_TOPIC,
-                                              run_search)
+    from app.services.search_decision import TIER_NAMES, run_search
 
     run = run_search(db, body.query, body.language)
+    logging.getLogger("smart_search").info("smart-search '%s': %s", body.query[:60], run.log_line())
     if run.needs_details:
         return []
     final = run.final
-    gates = Counter(d.gate for d in run.decisions.values())
-    logging.getLogger("smart_search").info(
-        "smart-search '%s': facts=%d specific=%s topics=%s profile=%s | %d excluded, %d off-topic, "
-        "%d gated out, %d returned", body.query[:60], run.ctx.n_facts, run.ctx.specific, sorted(run.ctx.topics),
-        {k: v for k, v in run.profile.items() if v not in (None, [], "")},
-        gates[EXCLUDED], gates[OFF_TOPIC], gates[AUDIENCE] + gates[CORE_UNKNOWN] + gates[NOT_RELEVANT], len(final))
 
     # Result text is assembled from short phrases that are translated once and cached
     frame_m, frame_u = "Matches your details:", "To confirm eligibility we need:"
@@ -333,11 +336,17 @@ def _smart_search_uncached(body: SchemeSearchIn, db: Session) -> list[SchemeMatc
         m, u = explain_parts(e.ev)
         extra = list(e.ev["violations"]) if (e.pinned and e.ev["excluded"]) else []
         comps.append((m, u, extra))
-        uniq += m + u + extra
+        uniq += m + u + extra + ([_versions_note(e.other_versions)] if e.other_versions else [])
     uniq = list(dict.fromkeys(uniq))
+    names = {e.scheme.scheme_code: e.scheme.localized("name", body.language) for e in final}
     if body.language != "en":
         tr = dict(zip(uniq, translate_texts(uniq, body.language)))
-        ensure_translated(db, [e.scheme for e in final], body.language)
+        untranslated = [e.scheme.scheme_code for e in final
+                        if not (e.scheme.translations.get(body.language) or {}).get("name")]
+        if untranslated:      # the results are read-only copies; translations are stored on the real rows
+            rows = db.scalars(select(Scheme).where(Scheme.scheme_code.in_(untranslated))).all()
+            ensure_translated(db, rows, body.language)
+            names.update({s.scheme_code: s.localized("name", body.language) for s in rows})
     else:
         tr = {x: x for x in uniq}
 
@@ -362,11 +371,35 @@ def _smart_search_uncached(body: SchemeSearchIn, db: Session) -> list[SchemeMatc
         if u:
             reasons.append(MatchReasonOut(factor="missing_information",
                                           matched=", ".join(tr[x] for x in u), weight=0))
+        if e.tier:
+            reasons.append(MatchReasonOut(factor="tier", matched=TIER_NAMES[e.tier], weight=0))
+        if e.other_versions:
+            reasons.append(MatchReasonOut(factor="other_state_versions",
+                                          matched=tr[_versions_note(e.other_versions)], weight=0))
         results.append(SchemeMatch(
             scheme_id=s.scheme_code,
-            name=s.localized("name", body.language),
+            name=names[s.scheme_code],
             match_score=e.conf,
             reasons=reasons,
             warnings=[s.warning] if s.warning else [],
         ))
     return results
+
+
+@router.post("/refine", response_model=SchemeRefineOut)
+def refine_search(body: SchemeSearchIn, db: Session = Depends(get_db)):
+    """The missing facts that most of the query's current results depend on, so the UI can ask for them."""
+    from app.services.lazy_translate import translate_texts
+    from app.services.refine import missing_facts
+    from app.services.search_decision import run_search
+
+    run = run_search(db, body.query, body.language)
+    if run.needs_details:         # nothing to narrow yet; /understand has the message for this case
+        return SchemeRefineOut(mode="needs_details", total=0)
+    facts = missing_facts(run.final)
+    if not facts:
+        return SchemeRefineOut(mode=run.ctx.mode, total=len(run.final))
+    hint, *labels = translate_texts(["To narrow these results, tell us:", *(label for _, label, _ in facts)],
+                                    body.language)
+    return SchemeRefineOut(mode=run.ctx.mode, total=len(run.final), hint=hint, facts=[
+        MissingFact(key=key, label=label, schemes=n) for (key, _, n), label in zip(facts, labels)])

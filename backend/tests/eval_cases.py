@@ -7,6 +7,7 @@ Expectations come from each scheme's eligibility_text, never from what search cu
   must_exclude  schemes whose stated criteria the user contradicts, or that need a special status they never mentioned
 An entry of must_include can be a tuple: any one of those codes is enough.
 name_must_include: text that must appear in at least one returned (English) scheme name.
+mode: "vague" or "specific", how the query must be classified (match_spec.is_specific). None = not checked.
 needs_human_review: the text leaves room for doubt; `why` says what to decide.
 """
 from dataclasses import dataclass
@@ -23,8 +24,17 @@ class Case:
     name_must_include: tuple = ()
     min_results: int = 0
     max_results: int | None = None
+    mode: str | None = None
     needs_human_review: bool = False
     why: str = ""
+
+
+def vague(persona, query, language="en", **kw):
+    return Case(persona, query, language, mode="vague", **kw)
+
+
+def specific(persona, query, language="en", **kw):
+    return Case(persona, query, language, mode="specific", **kw)
 
 
 CASES = [
@@ -161,4 +171,85 @@ CASES = [
          must_exclude=("ignwpsm", "mmlby", "apy", "igoapsl")),
     Case("senior", "मैं 68 साल का हूँ, सिक्किम में रहता हूँ और हमारा परिवार गरीबी रेखा से नीचे है", "hi",
          must_include=("ignoaps-sikkim",), must_exclude=("igoapsm",)),
+
+    # ==== vague: every relevant scheme, whatever the state ====
+    vague("boy", "I am a boy", must_include=("nmmss", "csss-cus"), min_results=20,
+          must_exclude=("sukanya_samriddhi", "psgs-deg", "mmlby", "pmkisan", "lvsh")),
+    vague("woman", "I am a woman", must_include=("mmlby", "cmlby", "lbs-wb", "subhadra"),
+          must_exclude=("ignwpsm", "igoapsm", "malmtc", "pmkisan")),
+    vague("SC", "I am an SC student", must_include=("fcssos", "pmsscstb", "rosch"), min_results=20,
+          must_exclude=("post-st", "csspremsobcsi", "mapvmy", "pmsfbcs", "csssscspscc", "lvsh"),
+          why="mapvmy and pmsfbcs are for backward classes; csssscspscc is a cattle shed, lvsh a business loan"),
+    vague("household", "I need a house", must_include=("pmay_rural", "bay", "rassnb", "pduayebc"),
+          must_exclude=("ombgh", "hfsaed", "gwwh", "v-vhcs", "pm_ujjwala"), why="three hostels, fish farmers, cooking gas"),
+    vague("business", "I need a loan", must_include=("pm_mudra", "sui", "kcc"), must_exclude=("nmmss", "pmkisan")),
+    vague("medical", "I need health insurance", must_include=("ayushman_bharat", "cmchis-tn", "cmhisn"),
+          must_exclude=("pmfby", "lisulm", "pmsma"), why="crop and livestock insurance, pregnancy check-ups"),
+    vague("student", "I am looking for an internship", must_include=("tnsfdcis", "ncessis", "cvcis", "itiscbic", "naps"),
+          must_exclude=("nmmss", "mgnrega", "cmegp"), max_results=12, why="naps is an apprenticeship"),
+    vague("senior", "I need a pension", must_include=("apy", "igoapsm", "ignoaps-sikkim"), must_exclude=("nmmss", "mmlby")),
+    vague("senior", "I am a senior citizen", must_include=("igoapsm", "ignoaps-sikkim"),
+          must_exclude=("nmmss", "apy", "sukanya_samriddhi", "cmegp"), why="apy is for ages 18 to 40"),
+    vague("widow", "I am a widow", must_include=("ignwpsm", "ignwpsmp", "cmenspy"), must_exclude=("malmtc", "nmmss", "fawwdf")),
+    vague("disability", "I am a person with disability", must_include=("igndpsp", "sbstspddsy"),
+          must_exclude=("sts", "ignwpsm", "lvsh")),
+    vague("unemployed", "I am an unemployed youth", must_include=("uyegp", "cmegp"), must_exclude=("pmkisan", "igoapsm")),
+    vague("ST", "I am a tribal farmer", must_include=("pmkisan", "ihdptaf"), must_exclude=("csssscspscc", "apdccsifdsgc"),
+          why="SC only and general category only"),
+    vague("worker", "I am a street vendor", must_include=("pm-svanidhi",), must_exclude=("pmkisan", "nmmss", "pmsma")),
+    vague("senior", "मुझे पेंशन चाहिए", "hi", must_include=("apy", "igoapsm"), must_exclude=("nmmss", "pm_mudra")),
+    vague("student", "எனக்கு கல்வி உதவித்தொகை வேண்டும்", "ta", must_include=("csss-cus", "nmmss"), min_results=20,
+          must_exclude=("pm_mudra", "pmkisan", "apy"), why="Tamil: I need a scholarship"),
+    vague("student", "నాకు ఇంటర్న్‌షిప్ కావాలి", "te", must_include=("tnsfdcis", "cvcis", "naps"),
+          must_exclude=("nmmss", "mgnrega"), why="Telugu: I need an internship"),
+    vague("household", "আমার একটি বাড়ি দরকার", "bn", must_include=("pmay_rural", "bay"), must_exclude=("ombgh", "nmmss"),
+          why="Bengali: I need a house"),
+    vague("business", "મારે લોન જોઈએ છે", "gu", must_include=("pm_mudra", "sui"), must_exclude=("nmmss", "pmkisan"),
+          why="Gujarati: I need a loan"),
+    vague("no request", "I live in Maharashtra", max_results=0, why="a place alone does not say who or what for"),
+
+    # ==== specific: a short list, core criteria confirmed, no other state ====
+    specific("student", "I am a 20 year old engineering girl student from Maharashtra",
+             must_include=("psgs-deg", "csss-cus", "pm-uspycsiss"), max_results=15,
+             must_exclude=("ndd", "mmlby", "remkcy", "spmsd", "mabcstss"), why="mmlby starts at 21; ndd is for women farmers"),
+    specific("student", "I am a 19 year old SC boy studying BA in Madhya Pradesh, my family income is 1 lakh",
+             must_include=("rosch", "csss-cus"), must_exclude=("ssocsc", "fufs", "pmsscstb", "pmatcs", "stgca"), max_results=20,
+             why="class 1-5, class 1-8, Bihar, disabled students, girls"),
+    specific("woman", "I am a 30 year old woman from Odisha and our family income is 1 lakh a year",
+             must_include=("subhadra",), must_exclude=("mmlby", "lbs-wb", "cmlby"), max_results=15),
+    specific("homemaker", "I am a 35 year old married housewife from Madhya Pradesh",
+             must_include=("cmlby",), must_exclude=("mmlby", "kspy", "ignwpsmp"), max_results=15),
+    specific("woman", "I am a 40 year old woman from West Bengal, my income is 60000 a year",
+             must_include=("lbs-wb", "aywb"), must_exclude=("subhadra", "mmlby"), max_results=15),
+    specific("SC", "I am a 25 year old unemployed SC man from Haryana",
+             must_include=("lvsh",), must_exclude=("wcbpls", "fapsrd", "csssscspscc", "aapd"), max_results=15),
+    specific("farmer", "I am a 62 year old man, a small farmer from Rajasthan",
+             must_include=("slesvkspy", "pmkisan"), must_exclude=("igoapsm", "aby", "bvby"), max_results=20),
+    specific("transgender", "I am a 30 year old transgender person from Rajasthan and my income is 1 lakh a year",
+             must_include=("tuk-sept", "tuk-tpt"), must_exclude=("sts", "aes", "tps"), max_results=15),
+    specific("widow", "I am a 45 year old widow from Madhya Pradesh, we are below poverty line",
+             must_include=("ignwpsmp", "cmlby"), must_exclude=("ignwpsm", "cmenspy"), max_results=15),
+    specific("disability", "I am a 30 year old man from Haryana with 60% disability and I want to start a small business",
+             must_include=("sbstspddsy",), must_exclude=("scsfr", "fansgdcs", "lvsh"), max_results=15),
+    specific("SC", "I am a 16 year old SC girl in class 11 in Madhya Pradesh",
+             must_include=("stgca", "rosch"), must_exclude=("ssocsc", "kspy", "grsscgs", "csssscspscc"), max_results=20),
+    specific("boy", "I am a 12 year old boy studying in class 7 in a government school in Madhya Pradesh",
+             must_include=("fufs",), must_exclude=("ssocsc", "kspy", "dspy", "rosch"), max_results=15),
+    specific("unemployed", "I am a 28 year old unemployed man from Tamil Nadu and I want to start a business",
+             must_include=("uyegp",), must_exclude=("cmegp", "aspie"), max_results=15, why="aspie is for tribal people"),
+    specific("worker", "I am a 35 year old male construction worker from Delhi",
+             must_include=("pbcw",), must_exclude=("gpt-hbocwwb", "nsatsy"), max_results=15),
+    specific("ST", "I am a 40 year old tribal farmer from Gujarat",
+             must_include=("ihdptaf", "pmkisan"), must_exclude=("csssscspscc", "apdccsifdsgc", "ahtn"), max_results=40),
+    specific("girl", "My daughter is 8 years old, we live in Uttar Pradesh and our family income is 1 lakh",
+             must_include=("sukanya_samriddhi", "ksy"), must_exclude=("cmgcpsii", "lpy", "bsy-pudu", "mgs"), max_results=15),
+    specific("boy", "I am a 17 year old boy in class 12 from Rajasthan",
+             must_include=("rpkpcy",), must_exclude=("aby", "osh", "sfsa", "csss-cus"), max_results=15,
+             why="girls only, ST only, girls only; csss-cus starts after class 12"),
+    specific("minority", "I am a 32 year old Muslim woman from Gujarat and I need a loan",
+             must_include=("tlsgmfdc",), must_exclude=("mauyb", "msygtkdc", "elgbcdc"), max_results=15),
+    specific("SC", "मैं 22 साल की अनुसूचित जाति की छात्रा हूँ, बिहार में रहती हूँ और बीए कर रही हूँ", "hi",
+             must_include=("pmsscstb",), must_exclude=("jscpmss", "grsscgs", "bcebcgrhs"), max_results=20),
+    specific("woman", "मी २५ वर्षांची महिला आहे, महाराष्ट्रात राहते आणि माझे वार्षिक उत्पन्न १ लाख आहे", "mr",
+             must_include=("mmlby",), must_exclude=("cmlby", "lbs-wb", "ignwpsm"), max_results=15),
 ]

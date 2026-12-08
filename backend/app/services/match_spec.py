@@ -5,42 +5,15 @@ At search time a profile is compared against it in plain code, so results are co
 language-independent.
 """
 import re
+from typing import NamedTuple
 
 from app.services.candidate_filter import canonical_state
+from app.services.vocab import (AGE_BANDS, CATEGORIES, CONDITION_LABELS, CONDITION_OF_GROUP, CONDITIONS, DEGREE_FIELDS,
+                                FIELDS, FLAG_LABELS, FLAGS, GENDERS, GROUP_LABELS, GROUP_OF_CONDITION,
+                                GROUP_OF_OCCUPATION, HOUSEHOLD_NEEDS, IMPLIED_LEVELS, LEVEL_AGES, LEVELS,
+                                MINORITY_RELIGIONS, OCCUPATION_GROUPS, RELIGIONS, SPECIAL_GROUPS, STAGE_WINDOWS,
+                                STRICT_GROUPS, TARGETED_FLAGS, TOPICS, age_band)
 
-OCCUPATION_GROUPS = [
-    "farmer", "agricultural_laborer", "student", "teacher_faculty", "engineer_scientist",
-    "health_worker", "construction_worker", "unorganised_worker", "artisan_craftsperson",
-    "fisherman", "ex_serviceman", "government_employee", "entrepreneur", "self_employed",
-    "unemployed", "homemaker", "artist_performer", "other",
-]
-STRICT_GROUPS = {
-    "farmer", "agricultural_laborer", "student", "teacher_faculty", "engineer_scientist",
-    "health_worker", "construction_worker", "artisan_craftsperson", "fisherman",
-    "ex_serviceman", "homemaker", "artist_performer",
-}
-CATEGORIES = ["SC", "ST", "OBC", "General", "PVTG", "Minority"]
-FLAGS = ["widow", "disabled", "bpl", "senior_citizen", "transgender"]
-FLAG_LABELS = {
-    "widow": "widow status", "disabled": "disability", "bpl": "BPL status",
-    "senior_citizen": "senior citizen status (age 60+)", "transgender": "gender identity",
-}
-TOPICS = ["scholarship", "internship", "employment", "skill_training", "loan", "pension", "housing",
-          "health", "insurance", "education", "marriage", "maternity", "agriculture", "cash_assistance"]
-LEVELS = ["primary", "secondary", "higher_secondary", "diploma_iti", "undergraduate", "postgraduate", "doctoral"]
-FIELDS = ["engineering", "medical", "law", "management", "agriculture", "science", "arts", "teaching",
-          "sports", "vocational"]
-# Stored as match_spec["tags_v"] by scripts/tag_schemes.py; raise it when the tag vocabulary changes.
-TAGS_VERSION = 1
-# What a query topic also covers
-TOPIC_EXPANSION = {
-    "education": {"education", "scholarship"},
-    "employment": {"employment", "skill_training", "internship"},
-    "skill_training": {"skill_training", "internship"},
-}
-DEGREE_FIELDS = {"engineering", "medical", "law", "management", "science", "arts", "teaching", "agriculture"}
-# Rough age windows for a coarse life stage implied by the user's own words (used only when no age is given).
-LIFE_STAGES = {"child": (0, 17), "young": (0, 25), "adult": (18, 64), "senior": (60, 120)}
 _OCC_KEYWORDS = [
     ("teacher_faculty", r"professor|lecturer|teacher|faculty|academic"),
     ("farmer", r"farm|kisan|agricultur|cultivat"),
@@ -74,13 +47,20 @@ def _int(v, lo=0, hi=10**9):
     return n if lo <= n <= hi else None
 
 
+def _known(values, allowed):
+    """The strings of an LLM-written list (or single string) that are in the vocabulary."""
+    values = [values] if isinstance(values, str) else values if isinstance(values, list) else []
+    return list(dict.fromkeys(v.strip() for v in values if isinstance(v, str) and v.strip() in allowed))
+
+
 def normalize_profile(p):
     """Turns the LLM-extracted profile into facts the matcher can compare. None/empty = unknown."""
     p = p or {}
     cats_raw = [c for c in (p.get("categories") or []) if isinstance(c, str)]
     age = _num(p.get("age"))
     dp = _num(p.get("disability_percentage"))
-    gender = p.get("gender") if p.get("gender") in ("male", "female", "other") else None
+    gender = "transgender" if p.get("gender") == "other" else p.get("gender")   # the API and the UI say "other"
+    gender = gender if gender in GENDERS else None
     bpl = True if (p.get("is_bpl") is True or "BPL" in cats_raw) else p.get("is_bpl")
     groups = set()
     og = p.get("occupation_group")
@@ -89,6 +69,8 @@ def normalize_profile(p):
     occ = p.get("occupation")
     if gender is None and isinstance(occ, str) and re.search(r"housewife|house wife|गृहिणी", occ, re.I):
         gender = "female"      # the word itself implies it; the extractor sometimes leaves gender empty
+    if gender is None and p.get("is_widow") is True:
+        gender = "female"
     if not groups and isinstance(occ, str):
         for grp, pat in _OCC_KEYWORDS:
             if re.search(pat, occ, re.I):
@@ -103,9 +85,9 @@ def normalize_profile(p):
         not_groups.add("student")
     if p.get("is_farmer") is False:
         not_groups.add("farmer")
-    stage = p.get("life_stage") if p.get("life_stage") in LIFE_STAGES else None
+    stage = p.get("life_stage") if p.get("life_stage") in AGE_BANDS else None
     if age is not None:
-        stage = "child" if age < 18 else ("senior" if age >= 60 else "adult")
+        stage = age_band(age)
 
     field = p.get("field_of_study") if p.get("field_of_study") in FIELDS else None
     level = p.get("education_level") if p.get("education_level") in LEVELS else None
@@ -121,7 +103,33 @@ def normalize_profile(p):
                 levels.discard("doctoral")
     elif field == "vocational":
         levels = {"diploma_iti"}
-    topics = {t for t in (p.get("topics") or []) if t in TOPICS}
+
+    # What a child or young person most likely is, as long as they did not say otherwise
+    implied_groups, implied_levels = set(), set()
+    if stage in ("child", "young") and not groups - {"student"}:
+        if not groups and "student" not in not_groups:
+            implied_groups = {"student"}
+        if not levels:
+            implied_levels = (IMPLIED_LEVELS[stage] if age is None
+                              else {lv for lv, (lo, hi) in LEVEL_AGES.items() if lo <= age <= hi})
+
+    if p.get("wants_business") is True:
+        implied_groups.add("entrepreneur")
+
+    categories = {c for c in cats_raw if c in CATEGORIES}
+    if "PVTG" in categories:
+        categories.add("ST")                   # every PVTG is a scheduled tribe
+    special = set(_known(p.get("special_groups"), SPECIAL_GROUPS))
+    special |= {GROUP_OF_OCCUPATION[g] for g in groups if g in GROUP_OF_OCCUPATION}
+    conditions = set(_known(p.get("conditions"), CONDITIONS))
+    conditions |= {CONDITION_OF_GROUP[g] for g in special if g in CONDITION_OF_GROUP}
+    special |= {GROUP_OF_CONDITION[c] for c in conditions if c in GROUP_OF_CONDITION}
+    religion = p.get("religion") if p.get("religion") in RELIGIONS else None
+    if religion in MINORITY_RELIGIONS or "Minority" in categories or "minority_religion" in special:
+        categories.add("Minority")
+        special.add("minority_religion")
+    if p.get("is_widow") is True or "single_mother" in special:
+        special.add("single_woman")
 
     return {
         "age": age,
@@ -129,19 +137,25 @@ def normalize_profile(p):
         "state": canonical_state(p.get("state")),
         "gender": gender,
         "income": _num(p.get("income_annual_inr")),
-        "categories": {c for c in cats_raw if c in CATEGORIES},
+        "categories": categories,
+        "religion": religion,
+        "special_groups": special,
+        "conditions": conditions,
         "flags": {
             "widow": p.get("is_widow") if isinstance(p.get("is_widow"), bool) else None,
             "disabled": True if ((dp and dp > 0) or p.get("is_disabled") is True) else None,
             "bpl": bpl if isinstance(bpl, bool) else None,
             "senior_citizen": (age >= 60) if age is not None else (True if stage == "senior" else None),
-            "transgender": True if gender == "other" else (False if gender in ("male", "female") else None),
+            "transgender": None if gender is None else gender == "transgender",
         },
         "groups": groups,
         "not_groups": not_groups,
+        "implied_groups": implied_groups,
         "field": field,
         "levels": levels,
-        "topics": topics,
+        "implied_levels": implied_levels,
+        "topics": set(_known(p.get("topics"), TOPICS)),
+        "household_needs": set(_known(p.get("household_needs"), HOUSEHOLD_NEEDS)),
     }
 
 
@@ -150,8 +164,45 @@ def has_facts(prof):
     return bool(
         prof["age"] is not None or prof["state"] or prof["gender"] or prof["income"] is not None
         or prof["categories"] or prof["groups"] or prof["stage"] or prof["field"] or prof["levels"]
+        or prof["special_groups"] or prof["conditions"]
         or any(v is not None for v in prof["flags"].values())
     )
+
+
+def has_audience(prof):
+    """True if we can tell who the schemes are for or what they should be about. A place, an income or the
+    extractor's guess "adult" alone fit almost every scheme, so they are not enough to search with."""
+    return bool(
+        prof["age"] is not None or prof["stage"] not in (None, "adult") or prof["gender"]
+        or prof["groups"] or prof["implied_groups"] or prof["field"] or prof["levels"]
+        or prof["categories"] or prof["special_groups"] or prof["conditions"]
+        or any(v is True for v in prof["flags"].values())
+        or prof["topics"] or prof["household_needs"]
+    )
+
+
+def is_specific(prof):
+    """The rule for specific mode. A query is specific when it says all of:
+      1. where:   the state (most schemes belong to one),
+      2. how old: the age, or the level of study, which fixes the age closely enough,
+      3. who:     at least two independent facts out of gender, work or being a student, course, caste category,
+                  income or BPL status, and a special status (widow, disability, illness, special group).
+    Then what a scheme asks and the user left out is probably not true of them, so decide() accepts no unconfirmed
+    core criterion. With less than that, silence means nothing, and the query is vague.
+    One statement counts once: "widow" also gives the gender, "fisherman" also gives the fisher group."""
+    widow = prof["flags"]["widow"] is True
+    implied = {GROUP_OF_OCCUPATION.get(g) for g in prof["groups"]} | {"minority_religion"}
+    if widow:
+        implied.add("single_woman")
+    who = [
+        prof["gender"] and not widow,
+        prof["groups"],
+        prof["field"] or (prof["levels"] and prof["age"] is not None),     # without an age, the level stands for it
+        prof["categories"],
+        prof["income"] is not None or prof["flags"]["bpl"] is True,
+        widow or prof["flags"]["disabled"] is True or prof["conditions"] or prof["special_groups"] - implied,
+    ]
+    return bool(prof["state"] and (prof["age"] is not None or prof["levels"]) and sum(map(bool, who)) >= 2)
 
 
 def normalize_spec(raw):
@@ -185,21 +236,19 @@ def normalize_spec(raw):
     }
 
 
+TAG_KEYS = ("topics", "levels", "fields", "special_groups", "conditions", "household_needs", "target_gender")
+
+
 def clean_tags(raw):
-    """Validates the topic / level / field tags produced by scripts/tag_schemes.py."""
+    """Validates the tags produced by scripts/tag_schemes.py (all of TAG_KEYS)."""
     raw = raw if isinstance(raw, dict) else {}
-
-    def pick(key, allowed, cap):
-        vals = raw.get(key) or []
-        if isinstance(vals, str):
-            vals = [vals]
-        out = []
-        for v in vals if isinstance(vals, list) else []:
-            if isinstance(v, str) and v.strip() in allowed and v.strip() not in out:
-                out.append(v.strip())
-        return out[:cap]
-
-    return {"topics": pick("topics", TOPICS, 4), "levels": pick("levels", LEVELS, 7), "fields": pick("fields", FIELDS, 4)}
+    tags = {"topics": _known(raw.get("topics"), TOPICS)[:4], "levels": _known(raw.get("levels"), LEVELS),
+            "fields": _known(raw.get("fields"), FIELDS)[:4],
+            "special_groups": _known(raw.get("special_groups"), SPECIAL_GROUPS),
+            "conditions": _known(raw.get("conditions"), CONDITIONS),
+            "household_needs": _known(raw.get("household_needs"), HOUSEHOLD_NEEDS)}
+    tags["target_gender"] = raw.get("target_gender") if raw.get("target_gender") in GENDERS else None
+    return tags
 
 
 def has_basis(spec):
@@ -208,21 +257,82 @@ def has_basis(spec):
         return False
     if spec.get("institutional"):
         return True
-    for key in ("states", "categories_any", "flags_all", "occupations_any"):
+    for key in ("states", "categories_any", "flags_all", "occupations_any", "special_groups", "conditions"):
         if spec.get(key):
             return True
-    for key in ("gender", "age_min", "age_max", "income_max"):
+    for key in ("gender", "target_gender", "age_min", "age_max", "income_max"):
         if spec.get(key) is not None:
             return True
     return any(isinstance(o, str) and "not stated" not in o.lower()
                for o in (spec.get("other_conditions") or []))
 
 
+_MAY_STUDY = {"student", "unemployed", "homemaker"}
+
+
+class _Check(NamedTuple):
+    """One restriction on who the scheme is for, compared with the profile."""
+    met: bool | None            # None = the user did not say
+    label: str                  # what we would need to know
+    matched: str = ""
+    violation: str = ""
+    targets: tuple = ()         # special beneficiary classes (groups, conditions, flags) it is restricted to
+
+
+def target_gender(spec):
+    if "transgender" in (spec.get("flags_all") or []):
+        return "transgender"
+    return spec.get("gender") or spec.get("target_gender")
+
+
+def _demographic_checks(spec, prof):
+    """gender, category, flags, special groups and conditions: every restriction except work, study and age."""
+    gender = target_gender(spec)
+    if gender in ("male", "female"):
+        # A transgender person may hold documents in either gender, so this stays open; audience_fit decides.
+        met = prof["gender"] == gender if prof["gender"] in ("male", "female") else None
+        yield _Check(met, "gender", f"gender ({gender})", f"only for {gender} applicants")
+
+    cats = spec.get("categories_any") or []
+    if cats:
+        common = prof["categories"] & set(cats)
+        met = bool(common) if prof["categories"] else None
+        if met is None and prof["religion"] and set(cats) == {"Minority"}:
+            met = False                        # they named a religion that is not a minority
+        yield _Check(met, "caste category", "category (" + "/".join(sorted(common)) + ")",
+                     "restricted to " + "/".join(cats))
+
+    flags = list(spec.get("flags_all") or [])
+    if gender == "transgender" and "transgender" not in flags:
+        flags.append("transgender")
+    for flag in flags:
+        label = FLAG_LABELS[flag]
+        yield _Check(prof["flags"].get(flag), label, label, f"requires {label}",
+                     (flag,) if flag in TARGETED_FLAGS else ())
+
+    # Any one of the listed groups is enough. Not being in one is never certain, so it is unknown, not a violation.
+    groups = [g for g in spec.get("special_groups") or [] if not (g == "minority_religion" and "Minority" in cats)]
+    occupations = spec.get("occupations_any") or []
+    if not groups and all(o in GROUP_OF_OCCUPATION for o in occupations):
+        groups = [GROUP_OF_OCCUPATION[o] for o in occupations]       # only for fishermen = only for that group
+    if groups:
+        common = [g for g in groups if g in prof["special_groups"]]
+        yield _Check(True if common else None, " or ".join(GROUP_LABELS[g] for g in groups),
+                     ", ".join(GROUP_LABELS[g] for g in common), targets=tuple(groups))
+    conditions = spec.get("conditions") or []
+    if conditions and not any(g in CONDITION_OF_GROUP for g in groups):      # else the groups already say it
+        common = [c for c in conditions if c in prof["conditions"]]
+        yield _Check(True if common else None, " or ".join(CONDITION_LABELS[c] for c in conditions),
+                     ", ".join(CONDITION_LABELS[c] for c in common), targets=tuple(conditions))
+
+
 def evaluate(spec, prof, scope=frozenset()):
     """Compares one scheme spec with one normalized profile.
+    targeted_unknown: the scheme is restricted to a special class (listed in targets) the user did not mention.
     scope: states the scheme is limited to (from ministry/reviewed rules); overrides spec states."""
     ev = {"excluded": False, "violations": [], "core_unknown": [], "sec_unknown": [],
-          "core_sat": 0, "sec_sat": 0, "matched": [],
+          "core_sat": 0, "sec_sat": 0, "matched": [], "targeted_unknown": False, "targets": [],
+          "group_labels": [],       # the core_unknown entries that are special groups or conditions
           "other": list(spec.get("other_conditions") or [])}
 
     def violate(msg):
@@ -234,54 +344,40 @@ def evaluate(spec, prof, scope=frozenset()):
         return ev
 
     # ---- core: who the scheme is FOR. Unknown here lowers confidence a lot. ----
-    gender = spec.get("gender")
-    if gender:
-        if prof["gender"] in ("male", "female"):
-            if prof["gender"] == gender:
+    wanted = set(spec.get("occupations_any") or [])
+    own = prof["groups"] & wanted
+    family_met = family_unknown = False         # an occupation restriction the special group already answers
+    for c in _demographic_checks(spec, prof):
+        family = {o for o in wanted if GROUP_OF_OCCUPATION.get(o) in c.targets}
+        if c.met:
+            family = {o for o in family if GROUP_OF_OCCUPATION[o] in prof["special_groups"]}
+            family_met = family_met or bool(family)
+            if not (own and family):            # a fisherman matching a fisher scheme is one match, not two
                 ev["core_sat"] += 1
-                ev["matched"].append(f"gender ({gender})")
-            else:
-                violate(f"only for {gender} applicants")
+                ev["matched"].append(c.matched)
+        elif c.met is False:
+            violate(c.violation)
         else:
-            ev["core_unknown"].append("gender")
+            ev["core_unknown"].append(c.label)
+            if c.targets:
+                ev["targeted_unknown"] = True
+                ev["targets"] += c.targets
+                if not set(c.targets) <= TARGETED_FLAGS:
+                    ev["group_labels"].append(c.label)
+                family_unknown = family_unknown or bool(family)
 
-    cats = spec.get("categories_any") or []
-    if cats:
-        if prof["categories"]:
-            common = prof["categories"] & set(cats)
-            if common:
-                ev["core_sat"] += 1
-                ev["matched"].append("category (" + "/".join(sorted(common)) + ")")
-            else:
-                violate("restricted to " + "/".join(cats))
-        else:
-            ev["core_unknown"].append("caste category")
-
-    for flag in spec.get("flags_all") or []:
-        val = prof["flags"].get(flag)
-        if val is True:
-            ev["core_sat"] += 1
-            ev["matched"].append(FLAG_LABELS[flag])
-        elif val is False:
-            violate(f"requires {FLAG_LABELS[flag]}")
-        else:
-            ev["core_unknown"].append(FLAG_LABELS[flag])
-
-    occ = spec.get("occupations_any") or []
-    if occ:
-        wanted = set(occ)
+    if wanted:
         label = "/".join(sorted(wanted)).replace("_", " ")
-        if prof["groups"] & wanted:
+        if own:
             ev["core_sat"] += 1
-            ev["matched"].append("occupation (" + "/".join(sorted(prof["groups"] & wanted)).replace("_", " ") + ")")
-        elif prof["groups"]:
-            if wanted <= STRICT_GROUPS:
-                violate(f"for {label} only")
-            else:
-                ev["core_unknown"].append("occupation")
-        elif wanted <= prof["not_groups"]:
+            ev["matched"].append("occupation (" + "/".join(sorted(own)).replace("_", " ") + ")")
+        elif family_met:
+            pass
+        elif (prof["groups"] and wanted <= STRICT_GROUPS) or (not prof["groups"] and wanted <= prof["not_groups"]):
             violate(f"for {label} only")
-        else:
+        elif wanted & prof["implied_groups"]:
+            ev["sec_unknown"].append("occupation")      # likely true for this life stage, still to be confirmed
+        elif not family_unknown:
             ev["core_unknown"].append("occupation")
 
     # ---- study field and education level: a strong match when they fit, a hard no when they conflict ----
@@ -304,6 +400,10 @@ def evaluate(spec, prof, scope=frozenset()):
                 ev["matched"].append("education level")
             else:
                 violate("only for " + "/".join(slevels).replace("_", " ") + " students")
+        elif prof["groups"] - _MAY_STUDY and not own:
+            violate("only for students")        # someone who described a working life and no studies
+        elif prof["implied_levels"] and not prof["implied_levels"] & set(slevels):
+            violate("only for " + "/".join(slevels).replace("_", " ") + " students")
         else:
             ev["sec_unknown"].append("education level")
 
@@ -311,7 +411,7 @@ def evaluate(spec, prof, scope=frozenset()):
     lo, hi = spec.get("age_min"), spec.get("age_max")
     if lo is not None or hi is not None:
         narrow = (hi is not None and hi < 25) or (lo is not None and lo >= 50)
-        bucket = LIFE_STAGES.get(prof.get("stage"))
+        bucket = STAGE_WINDOWS.get(prof.get("stage"))
         if prof["age"] is not None:
             if lo is not None and prof["age"] < lo:
                 violate(f"minimum age {lo}")
@@ -330,6 +430,9 @@ def evaluate(spec, prof, scope=frozenset()):
             ev["matched"].append("age range")
             ev["other"].append(f"minimum age {lo}")      # a senior may still be under the 65+ cut-off
         else:
+            # For someone who said "girl" or "boy", a scheme for the young probably fits and one for adults may not.
+            if prof.get("stage") in ("child", "young"):
+                narrow = not (hi is not None and hi < 25) and lo is not None and lo >= 18
             ev["core_unknown" if narrow else "sec_unknown"].append("age")
 
     # ---- secondary: limits. Unknown here lowers confidence a little. ----
@@ -356,28 +459,67 @@ def evaluate(spec, prof, scope=frozenset()):
     return ev
 
 
-def stage_plausible(spec, prof):
-    """True when the scheme targets an audience the user's life stage makes likely, even if they
-    did not say so (a 'girl' is plausibly a student; a 'senior' plausibly wants a pension)."""
-    stage = prof.get("stage")
-    if stage in ("young", "child"):
-        hi = spec.get("age_max")
-        return "student" in (spec.get("occupations_any") or []) or (hi is not None and hi <= 25)
+# Conditions that nearly everyone meets or can arrange, so they do not narrow the audience
+_FORMALITY = re.compile(r"citizen|indian national|national of india|resident|bank account|post office ac|auto-debit"
+                        r"|aadhaar|legal guardian", re.I)
+
+
+class AudienceFit(NamedTuple):
+    demographic_fit: bool | None    # every gender/category/flag/group/condition restriction: met, unknown or not met
+    stage_fit: bool                 # aimed at the user's life stage, even if they gave no further detail
+    open_to_all: bool               # no restriction on who can apply, beyond adult age, state and formalities
+
+
+def _stage_fit(spec, prof):
+    stage, age = prof["stage"], prof["age"]
+    lo, hi = spec.get("age_min"), spec.get("age_max")
+    occ, levels = spec.get("occupations_any") or [], set(spec.get("levels") or [])
+    if stage is None or (age is not None and ((lo is not None and age < lo) or (hi is not None and age > hi))):
+        return False
+    college = age is None and bool(prof["levels"]) and not prof["levels"] & {"primary", "secondary"}
+    if stage == "adult" and age is None and "student" in prof["groups"]:
+        stage = "young"                 # "I am a BA student" is usually extracted as an adult
+    if stage in ("child", "young"):
+        likely = prof["levels"] or prof["implied_levels"]
+        if "student" in occ or (levels and not occ):
+            student = "student" in prof["groups"] | prof["implied_groups"]
+            return student and (not levels or not likely or bool(levels & likely))
+        youth_limit = 35 if college or (age is not None and age >= 18) else 25      # a "boy" may be 10
+        return hi is not None and hi <= youth_limit
     if stage == "senior":
-        lo = spec.get("age_min")
         return "senior_citizen" in (spec.get("flags_all") or []) or (lo is not None and lo >= 55)
-    return False
+    return lo is not None and 18 <= lo < 50 and not levels and (not occ or bool(set(occ) & prof["groups"]))
 
 
-def confidence(ev, rel):
-    """0-100. Verified facts dominate; query relevance (rel 0-1) only breaks ties."""
-    s = 35 + 10 * max(0.0, min(1.0, rel))
+def audience_fit(spec, prof):
+    """Is this scheme meant for someone like this user? Covers what they implied, not only what they stated."""
+    checks = list(_demographic_checks(spec, prof))
+    gender = target_gender(spec)
+    if any(c.met is False for c in checks) or (prof["gender"] == "transgender" and gender in ("male", "female")):
+        demographic = False
+    else:
+        demographic = None if any(c.met is None for c in checks) else True
+    lo, hi = spec.get("age_min"), spec.get("age_max")
+    restricted = (checks or spec.get("institutional") or spec.get("occupations_any") or spec.get("levels")
+                  or spec.get("fields") or spec.get("income_max")
+                  or (hi is not None and hi < 25) or (lo is not None and lo >= 50)
+                  or any(not _FORMALITY.search(o) for o in spec.get("other_conditions") or []))
+    return AudienceFit(demographic, _stage_fit(spec, prof), not restricted)
+
+
+MIN_SHOWN = 10      # a result that passed every gate is never presented as "0%"
+
+
+def confidence(ev, stage_hit=False):
+    """MIN_SHOWN-100, from confirmed and unconfirmed facts only; closeness to the query's wording is a later
+    tie-breaker. stage_hit: the scheme is aimed at the user's life stage, which is evidence but not a confirmed fact."""
+    s = 40 + (10 if stage_hit else 0)
     s += 15 * min(ev["core_sat"], 2) + 5 * min(ev["sec_sat"], 3)
     s -= (22 * min(len(ev["core_unknown"]), 2) + 5 * min(len(ev["sec_unknown"]), 3)
           + 3 * min(len(ev["other"]), 3))
     if ev["other"]:
         s = min(s, 92)         # unverified extra conditions: never present as certain
-    return int(max(0, min(100, round(s))))
+    return max(MIN_SHOWN, min(100, s))
 
 
 def status_of(ev):
