@@ -714,94 +714,52 @@ export default function SuvidhaAILanding() {
             </p>
           </div>
 
-          {/* Content Grid */}
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-12">
-            {/* Left Column: Stats */}
-            <div>
-              <div className="grid grid-cols-2 gap-3 mb-4">
-                {[
-                  { number: '67%', label: g(S.landing.statAwareness, lang), badge: g(S.landing.badgeAwareness, lang), source: 'PMGSY Impact Assessment' },
-                  { number: '23%', label: g(S.landing.statUsability, lang), badge: g(S.landing.badgeUsability, lang), source: 'IAMAI India Report 2024' },
-                  { number: '57%', label: g(S.landing.statLanguage, lang), badge: g(S.landing.badgeLanguageGap, lang), source: 'KANTAR Report 2024' },
-                  { number: '40%', label: g(S.landing.statGuidance, lang), badge: g(S.landing.badgeGuidance, lang), source: 'CSC Annual Report' },
-                ].map((stat, idx) => (
-                  <div key={idx} className="bg-white border border-[#E7E0D8] rounded-[10px] p-5 border-t-[3px] border-t-[#E8690B]">
-                    <div className="text-[36px] font-bold text-[#E8690B] mb-1" style={{ fontFamily: 'var(--font-libre-baskerville)' }}>
-                      {stat.number}
+          {/* Figures: MoSPI Comprehensive Modular Survey: Telecom 2025, as cited in the
+              root README.md. Change a number here only together with the README. */}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 max-w-[980px] mx-auto">
+            {[
+              { label: g(S.landing.probMaleUse, lang), rural: '72.1%', urban: '85.5%' },
+              { label: g(S.landing.probFemaleUse, lang), rural: '57.6%', urban: '74.0%' },
+              { label: g(S.landing.probHousehold, lang), rural: '83.3%', urban: '91.6%' },
+            ].map((row) => (
+              <div key={row.label} className="bg-white border border-[#E7E0D8] rounded-[10px] p-5 border-t-[3px] border-t-[#E8690B]">
+                <div className="text-[12px] font-bold text-[#1C1917] leading-[1.4] min-h-[34px] mb-3">{row.label}</div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <div className="text-[30px] font-bold text-[#E8690B] leading-none" style={{ fontFamily: 'var(--font-libre-baskerville)' }}>
+                      {row.rural}
                     </div>
-                    <div className="text-[11px] text-[#57534E] mb-2">{stat.label}</div>
-                    <div className="inline-block bg-red-100 text-red-700 text-[9px] font-bold px-2 py-1 rounded mb-2">
-                      {stat.badge}
-                    </div>
-                    <div className="text-[9px] italic text-[#A8A29E]">{stat.source}</div>
+                    <div className="text-[11px] text-[#57534E] mt-1.5">{g(S.landing.probRural, lang)}</div>
                   </div>
-                ))}
-              </div>
-
-              {/* Barrier Cards */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                {[
-                  { number: '1 in 4', title: g(S.landing.barrier1Title, lang), desc: g(S.landing.barrier1Desc, lang) },
-                  { number: '0', title: g(S.landing.barrier2Title, lang), desc: g(S.landing.barrier2Desc, lang) },
-                  { number: '68%', title: g(S.landing.barrier3Title, lang), desc: g(S.landing.barrier3Desc, lang) },
-                ].map((barrier, idx) => (
-                  <div key={idx} className="bg-white border border-[#E7E0D8] rounded-lg p-3.5 text-center">
-                    <div
-                      className={`text-[26px] font-bold mb-1 ${idx === 1 ? 'text-[#57534E]' : 'text-[#E8690B]'}`}
-                      style={{ fontFamily: 'var(--font-libre-baskerville)', color: idx === 2 ? '#1A6B3C' : undefined }}
-                    >
-                      {barrier.number}
+                  <div className="border-l border-[#F0EBE4] pl-3">
+                    <div className="text-[30px] font-bold text-[#1A6B3C] leading-none" style={{ fontFamily: 'var(--font-libre-baskerville)' }}>
+                      {row.urban}
                     </div>
-                    <div className="text-[11px] font-bold text-[#1C1917] mb-1">{barrier.title}</div>
-                    <div className="text-[10px] text-[#78716C]">{barrier.desc}</div>
+                    <div className="text-[11px] text-[#57534E] mt-1.5">{g(S.landing.probUrban, lang)}</div>
                   </div>
-                ))}
-              </div>
-            </div>
-
-            {/* Right Column: Chart */}
-            <div>
-              {/* Chart Card */}
-              <div className="bg-white border border-[#E7E0D8] rounded-[10px] p-5 mb-4">
-                <h3 className="text-[12px] font-bold text-[#1C1917] mb-1">{g(S.landing.chartTitle, lang)}</h3>
-                <p className="text-[10px] text-[#A8A29E] mb-4">{g(S.landing.chartSub, lang)}</p>
-
-                {/* Chart Bars */}
-                <div className="space-y-3">
-                  {[
-                    { label: g(S.landing.barUrban, lang), percentage: 42, color: '#E8690B' },
-                    { label: g(S.landing.barSemiUrban, lang), percentage: 22, color: '#E8690B' },
-                    { label: g(S.landing.barRural, lang), percentage: 9, color: '#E8690B' },
-                    { label: g(S.landing.barRuralVoice, lang), percentage: 68, color: '#1A6B3C' },
-                    { label: g(S.landing.barVoiceSearch, lang), percentage: 140, label2: 'M', color: '#1A6B3C' },
-                  ].map((bar, idx) => (
-                    <div key={idx} className="flex items-center gap-3">
-                      <div className="text-[10px] text-[#57534E] w-[150px] flex-shrink-0">{bar.label}</div>
-                      <div className="flex-1 h-2 bg-[#F4F0EB] rounded-full overflow-hidden">
-                        <div
-                          className="h-full rounded-full"
-                          style={{ width: `${Math.min(bar.percentage / 2, 100)}%`, backgroundColor: bar.color }}
-                        ></div>
-                      </div>
-                      <div className="text-[11px] font-bold text-[#57534E] min-w-[50px] text-right">
-                        {bar.percentage}
-                        {bar.label2 ? bar.label2 : '%'}
-                      </div>
-                    </div>
-                  ))}
                 </div>
-
-                <div className="text-[9px] italic text-[#A8A29E] mt-3">Source: IAMAI 2024 · Digital India Foundation · Bhashini Impact Study 2023</div>
               </div>
+            ))}
+          </div>
 
-              {/* Callout Box */}
-              <div className="bg-[#FFF8F1] border-[1.5px] border-[#FED7AA] rounded-[10px] p-4">
-                <h4 className="text-[11px] font-bold text-[#C2570A] mb-2">{g(S.landing.calloutTitle, lang)}</h4>
-                <p className="text-[13px] text-[#7C3009] leading-[1.65]">
-                  <span className="font-bold">{g(S.landing.calloutBoldPart, lang)}</span>{g(S.landing.calloutRest, lang)}
-                </p>
-              </div>
-            </div>
+          <p className="text-[11px] text-[#78716C] leading-[1.6] text-center max-w-[720px] mx-auto mt-4">
+            {g(S.landing.probNote, lang)}{' '}
+            <a
+              href="https://www.pib.gov.in/Pressreleaseshare.aspx?PRID=2132330&lang=2&reg=48"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-[#1A6B3C] underline"
+            >
+              {g(S.landing.probSource, lang)}
+            </a>
+          </p>
+
+          {/* Callout Box */}
+          <div className="bg-[#FFF8F1] border-[1.5px] border-[#FED7AA] rounded-[10px] p-4 max-w-[720px] mx-auto mt-6">
+            <h4 className="text-[11px] font-bold text-[#C2570A] mb-2">{g(S.landing.calloutTitle, lang)}</h4>
+            <p className="text-[13px] text-[#7C3009] leading-[1.65]">
+              <span className="font-bold">{g(S.landing.calloutBoldPart, lang)}</span>{' '}{g(S.landing.calloutRest, lang)}
+            </p>
           </div>
         </div>
       </section>
@@ -1143,7 +1101,8 @@ export default function SuvidhaAILanding() {
             </p>
             <div className="border-t border-[#F0EBE4] pt-4 space-y-2">
               <div className="text-[13px] text-[#1C1917]">
-                <span className="font-semibold">{g(S.landing.helpModalHelplineLabel, lang)}:</span> 155261
+                <span className="font-semibold">{g(S.landing.helpModalHelplineLabel, lang)}:</span>{' '}
+                <a href="tel:18001213468" className="text-[#1A6B3C] hover:underline">1800-121-3468</a>
               </div>
               <div className="text-[13px] text-[#1C1917]">
                 <span className="font-semibold">{g(S.landing.helpModalEmailLabel, lang)}:</span>{' '}
