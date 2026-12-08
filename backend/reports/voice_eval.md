@@ -22,7 +22,51 @@ miss a rule because of spelling ("महराष्ट्रा", "लाक", 
 transcript was the same as the profile read from the original sentence in 6/6 English, 4/6 Hindi, 2/6 Marathi and
 3/6 Gujarati sentences.
 
+## Second measurement: 10 sentences per language, spelling repair, speed (8 Dec 2026)
+
+Measured with `python -m scripts.eval_voice` on the 40 sentences of `scripts/voice_sentences.py` (age, state,
+occupation, income, category, widow, student, disability, housing), again spoken by gTTS. Real voices have not been
+measured yet: recordings go in `voice_recordings/<lang>/<NN>_<speaker>.<ext>` (not in git) and the same command
+scores them.
+
+`voice_profile_service.respell` now puts right the speech model's spellings of words the rules look for before the
+profile is read: sound-alike spellings ("लाक", "चात्र", "ખેડુત"), one small slip in a longer word ("महराष्ट्रा",
+"करनाटक"), words split in two ("तमिल नाडु") and numbers written as words before years or money ("बावन साल" -> 52).
+Same transcripts before and after (large-v3-turbo, beam 5, 8 threads):
+
+| Language | Character error rate | Seconds per clip | Same profile as the sentence | Widow, student, housing the same | Every stated fact found |
+|---|---|---|---|---|---|
+| English | 3.7% | 6.5 | 8/10 -> 10/10 | 10/10 -> 10/10 | 9/10 -> 10/10 |
+| Hindi | 6.9% | 8.3 | 3/10 -> 8/10 | 9/10 -> 10/10 | 3/10 -> 8/10 |
+| Marathi | 16.7% | 8.2 | 1/10 -> 7/10 | 9/10 -> 10/10 | 2/10 -> 6/10 |
+| Gujarati | 20.7% | 12.2 | 1/10 -> 5/10 | 8/10 -> 10/10 | 1/10 -> 5/10 |
+| All | 12.0% | 8.8 | 13/40 -> 30/40 | 36/40 -> 40/40 | 15/40 -> 29/40 |
+
+"Same profile" compares the eight fields of `parse_profile`; widow, student and housing are read with
+`rule_profile.extract`. What still fails is mostly a wrong transcript ("55-60" for 45, "15,000" for 50 thousand,
+Gujarati sentences cut off at the end). "साथ साल" for 60 is left unread because it could as well be सात. A few repairs
+are a list of misspellings seen in these 40 clips (`_HEARD_AS`), so real voices will score lower than this table.
+Run over the 6,096 Hindi, Marathi and Gujarati words of the scheme texts, the repair changed 17, each to another
+spelling of the same word. The written Marathi and Gujarati sentence 10 is itself not fully read: "शिवणकाम" and
+"સિલાઈ" (tailoring) are in no word list.
+
+Speed, all 40 clips per setting, with the repair:
+
+| Beam | Threads | Mean seconds per clip | Character error rate en / hi / mr / gu | Same profile |
+|---|---|---|---|---|
+| 5 | 8 | 8.8 and 9.2 (two runs) | 3.7 / 6.9 / 16.7 / 20.7% | 30/40 |
+| 2 | 8 | 7.2 | 3.7 / 7.5 / 16.7 / 22.0% | 31/40 |
+| 1 | 8 | 7.1 | 3.7 / 7.7 / 18.7 / 24.2% | 29/40 |
+| 5 | 16 | 8.3 | 3.7 / 6.9 / 16.7 / 20.7% | 30/40 |
+| 1 | 16 | 8.1 | 3.7 / 7.7 / 18.7 / 24.2% | 29/40 |
+
+Other work was running on the machine, so differences under a second are noise.
+
 ## Decisions
+
+- Beam size stays 5 and threads stay 8 (`BEAM_SIZE`, `CPU_THREADS` in `voice_service.py`). Beam 1 saves about 2 s
+  and beam 2 about 1.5 s per sentence, but both raise the error rate in Hindi and Gujarati (beam 1 in Marathi too).
+  16 threads give the same transcripts for half a second at most and leave no core for the rest of the API.
 
 - `VOICE_MODEL_SIZE` defaults to `large-v3-turbo`: it is the smallest model that writes all four languages in their
   own script. It needs about 2 GB of RAM and a 1.6 GB download on first start.
